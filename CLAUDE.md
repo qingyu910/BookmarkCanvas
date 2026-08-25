@@ -37,7 +37,7 @@ npm run e2e          # Playwright 烟囱测试
 
 ### 侧边栏（书签树）
 
-`Sidebar.vue`（外壳，调宽/折叠/拖拽窗口监听）+ `SidebarTreeNode.vue`（递归目录节点，含书签叶子行）+ `useSidebarDrag` composable。状态在 `useSidebarStore`（`fb_sidebar`：width/collapsed/collapsedDirIds）。树内拖拽是独立于画布拖拽的第二套 pointer DnD：落点两种——插入槽（`.tree-slot`，携带 `data-slot-bm-index`/`data-slot-dir-index` 两套 index，因书签与子目录是分离列表）和拖入目录（`data-dir-drop`）。目录拖拽做环检测（`bookmarks.descendantDirIds`，不可拖入自身/后代）。树节点操作（改名/删除/移动）沿用 `chrome.bookmarks.*` + 乐观更新 + 事件对账 + 失败回滚 toast 的既有双通道模式；目录移动依赖 `bookmarks` store 的 `detachDir/insertDir/applyOptimisticDirMove` 与扩展后的 `reconcileMoved`（现同时处理书签与目录）。
+`Sidebar.vue`（外壳，调宽/折叠/拖拽窗口监听）+ `SidebarTreeNode.vue`（递归目录节点，含书签叶子行）+ `useSidebarDrag` composable。状态在 `useSidebarStore`（`fb_sidebar`：width/collapsed/collapsedDirIds）。树内拖拽是独立于画布拖拽的第二套 pointer DnD：落点两种——插入槽（`.tree-slot`，携带 `data-slot-index` 统一 childIds 位置）和拖入目录（`data-dir-drop`）。目录拖拽做环检测（`bookmarks.descendantDirIds`，不可拖入自身/后代）。树节点操作（改名/删除/移动）全部委托 store 高层 action（`renameDirectory`/`deleteDirectory`/`moveBookmark`/`moveDirectory` 等），不直接调 `chrome.bookmarks.*`。
 
 ### 分层
 
@@ -47,11 +47,11 @@ npm run e2e          # Playwright 烟囱测试
 
 ### 核心数据流（改动前务必理解）
 
-**书签数据 = 扁平树 + 双通道更新**。`useBookmarksStore` 持有 `flattenTree` 产出的扁平结构（`directories` / `bookmarks` / `childBookmarkIds` / `childSubdirIds` 四张索引表）。所有变更走两条通道：
-- 乐观更新（`applyOptimisticMove/Remove`）：UI 立即响应；
+**书签数据 = 统一树 + 双通道更新**。`useBookmarksStore` 持有 `flattenTree` 产出的统一结构（`nodes` / `childIds` 两张表；书签与目录共用 `BookmarkNode`，`url == null` 即目录；`childIds` 保留 chrome 原始混合顺序，其下标 = chrome API 统一 index）。组件依赖的 `childBookmarks`/`childSubdirs` 等 getter 由统一模型派生（B2「书签在前、子目录在后」只是派生规则）。所有变更走两条通道：
+- 乐观更新 + 失败回滚：封装在 store 高层 action 内（`moveBookmark/moveDirectory/editBookmark/renameDirectory/deleteBookmark/deleteDirectory/createBookmark/createDirectory`），**组件只调 action，不直接碰 chrome.bookmarks.***；
 - 事件对账（`reconcile*`）：画布打开期间监听 `chrome.bookmarks.onCreated/onMoved/onRemoved/onChanged`，**以事件 payload 为准、幂等**。写新的变更逻辑时必须保证两条通道幂等不冲突。
 
-**拖拽提交**：`useDragAndDrop.commitRowMove` —— 乐观更新 → `chrome.bookmarks.move` → 失败回滚 + toast。注意同目录后移时目标 index 需减一的修正（乐观侧和 API 侧各有一次）。
+**拖拽提交**：`useDragAndDrop.commitRowMove` / `useSidebarDrag.commit` 只负责把显示落点换算为统一 childIds 位置（store 提供 `bookmarkSlotToApiIndex`/`rawChildren` 辅助），再委托 `moveBookmark/moveDirectory`。同目录后移时目标 index 减一的修正在 action 内部完成。
 
 **坐标体系**：单一 transform 容器 `translate(tx,ty) scale(s)`，表格绝对定位，位置存的是**内容坐标**。屏幕→内容换算统一走 `useCanvasTransform.toContent`，勿手算。布局常量（`TABLE_WIDTH=320` 等）定义在 `src/lib/layout.ts`，与组件尺寸约定保持一致（B3）。
 

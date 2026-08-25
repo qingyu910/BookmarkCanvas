@@ -34,7 +34,7 @@ const settings = useSettingsStore()
 const confirmVisible = ref(false)
 const rememberChoice = ref(false)
 
-/** 内联编辑状态：标题与 URL 编辑（chrome.bookmarks.update 持久化） */
+/** 内联编辑状态：标题与 URL 编辑（bookmarks.editBookmark 持久化） */
 const editing = ref(false)
 const titleDraft = ref('')
 const urlDraft = ref('')
@@ -63,12 +63,8 @@ async function saveEdit() {
     toast.show('URL 不能为空')
     return
   }
-  try {
-    await chrome.bookmarks.update(it.id, { title, url })
-    // 成功：onChanged 事件对账；URL 变化后该条连通性缓存自动回到 pending
-  } catch {
-    toast.show('保存书签失败')
-  }
+  // store action：乐观更新 + 失败回滚 + toast；URL 变化后该条连通性缓存自动回到 pending
+  await bookmarks.editBookmark(it.id, { title, url })
   editing.value = false
 }
 
@@ -107,26 +103,9 @@ async function onCheckClick(e: PointerEvent) {
   await connectivity.check(url)
 }
 
-/** E1：删除书签，实际执行（乐观更新 + chrome.bookmarks.remove + 失败回滚） */
-function performRemove(target: { id: string; parentId: string; title: string; url: string }) {
-  const snapshot = { id: target.id, parentId: target.parentId, index: bookmarks.childBookmarks(target.parentId).indexOf(target.id) }
-  bookmarks.applyOptimisticRemove(target.id)
-  chrome.bookmarks.remove(target.id, () => {
-    const err = chrome.runtime.lastError
-    if (err) {
-      console.warn('[FastBookmark] remove 失败，回滚:', err.message)
-      // E1/G1：失败回滚（重新插回原位）
-      bookmarks.reconcileCreated({
-        id: snapshot.id,
-        parentId: snapshot.parentId,
-        title: target.title,
-        url: target.url,
-        index: snapshot.index,
-      })
-      toast.show(`删除「${target.title}」失败，已还原`)
-    }
-    // 成功：onRemoved 事件对账（E2 幂等，已删除则 no-op）
-  })
+/** E1：删除书签（store action：乐观更新 + chrome.bookmarks.remove + 失败回滚 + toast） */
+function performRemove(id: string) {
+  void bookmarks.deleteBookmark(id)
 }
 
 /** 删除按钮：设置开启时直接删，否则弹自定义确认（带「下次不再提醒」勾选） */
@@ -135,7 +114,7 @@ function onDeleteClick(e: PointerEvent) {
   const target = item.value
   if (!target) return
   if (settings.skipDeleteConfirm) {
-    performRemove(target)
+    performRemove(target.id)
     return
   }
   rememberChoice.value = false
@@ -152,7 +131,7 @@ function confirmDelete() {
   if (!target) return
   if (rememberChoice.value) settings.setSkipDeleteConfirm(true)
   confirmVisible.value = false
-  performRemove(target)
+  performRemove(target.id)
 }
 
 const statusIcon = computed<Record<ConnStatus, string>>(() => ({

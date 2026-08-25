@@ -4,31 +4,24 @@
  *   - slot：同级间插入线（重排序 / 跨目录插入），命中 `.tree-slot` 元素
  *   - dir ：拖入某目录（追加到末尾），命中带 `data-dir-drop` 的目录标签
  * 目录拖拽做环检测：不可拖入自身或自身的后代目录。
- * 提交沿用画布拖拽的双通道模式：乐观更新 -> chrome.bookmarks.move -> 失败回滚 + toast。
+ * 提交委托 store action（moveBookmark/moveDirectory）：乐观更新 -> chrome.bookmarks.move -> 失败回滚 + toast。
  *
- * 说明：chrome.bookmarks.move 的 index 是「书签+子目录混合」的统一子项下标，
- * 本 store 分离了 childBookmarkIds / childSubdirIds，二者不完全对应；
- * 这里 clamp 到各自列表长度作近似（与画布书签拖拽一致），渲染层固定
- * 「书签在前、子目录在后」已容忍该近似。
+ * 统一数据模型下，落点的 index 即 childIds 下标（= chrome.bookmarks.move 的
+ * 统一子项下标语义），不再有书签/子目录分离列表的近似换算。
  */
 
 import { computed, reactive, ref } from 'vue'
 import { useBookmarksStore, type MoveTarget } from '../../../src/stores/bookmarks'
-import { useToastStore } from '../../../src/stores/toast'
 import { markDragEnd } from '../../../src/lib/dragGuard'
 
-export type SidebarDragSource =
-  | { kind: 'bookmark'; id: string; fromParentId: string; fromIndex: number }
-  | { kind: 'dir'; id: string; fromParentId: string; fromIndex: number }
+export type SidebarDragSource = { kind: 'bookmark' | 'dir'; id: string }
 
 export type SidebarDropTarget =
   | {
       kind: 'slot'
       parentId: string
-      /** 书签源落入此槽时的 childBookmarkIds 下标 */
-      bmIndex: number
-      /** 目录源落入此槽时的 childSubdirIds 下标 */
-      dirIndex: number
+      /** 统一 childIds 位置（UI 槽位语义：插到该下标子项之前） */
+      index: number
       lineY: number
     }
   | { kind: 'dir'; dirId: string }
@@ -43,7 +36,6 @@ const DRAG_THRESHOLD_PX = 4
 
 export function useSidebarDrag() {
   const bookmarks = useBookmarksStore()
-  const toast = useToastStore()
 
   const dragging = ref<SidebarDragSource | null>(null)
   const ghost = ref<SidebarGhost | null>(null)
@@ -122,10 +114,9 @@ export function useSidebarDrag() {
       const sp = el.dataset.slotParent
       if (sp == null) continue
       if (forbidden?.has(sp)) return null // 不可插入自身/后代目录内
-      const bmIndex = Number(el.dataset.slotBmIndex ?? '0')
-      const dirIndex = Number(el.dataset.slotDirIndex ?? '0')
+      const index = Number(el.dataset.slotIndex ?? '0')
       const rect = el.getBoundingClientRect()
-      return { kind: 'slot', parentId: sp, bmIndex, dirIndex, lineY: rect.top }
+      return { kind: 'slot', parentId: sp, index, lineY: rect.top }
     }
 
     // 2) 目录标签 -> 拖入该目录
@@ -140,74 +131,22 @@ export function useSidebarDrag() {
     return null
   }
 
+  /** 提交：落点解析为统一 childIds 目标位置后委托 store action（含乐观更新/回滚/toast） */
   async function commit(source: SidebarDragSource, target: SidebarDropTarget) {
+    const resolved = resolveTarget(target)
     if (source.kind === 'bookmark') {
-      const item = bookmarks.bookmark(source.id)
-      if (!item) return
-      const resolved = resolveBookmarkTarget(source, target)
-      const before: MoveTarget = { parentId: source.fromParentId, index: source.fromIndex }
-      const apiIndex = computeApiIndex(source, target, resolved)
-      bookmarks.applyOptimisticMove(source.id, { parentId: resolved.parentId, index: resolved.index })
-      try {
-        await chrome.bookmarks.move(source.id, { parentId: resolved.parentId, index: apiIndex })
-      } catch (e) {
-        console.warn('[FastBookmark] 侧边栏移动书签失败，回滚:', e)
-        bookmarks.applyRollbackMove(source.id, before)
-        toast.show(`移动「${item.title}」失败，已还原`)
-      }
+      await bookmarks.moveBookmark(source.id, resolved)
       return
     }
-
-    // 目录源
-    const dir = bookmarks.directory(source.id)
-    if (!dir) return
-    const resolved = resolveDirTarget(source, target)
-    const before: MoveTarget = { parentId: source.fromParentId, index: source.fromIndex }
-    const apiIndex = computeApiIndex(source, target, resolved)
-    bookmarks.applyOptimisticDirMove(source.id, { parentId: resolved.parentId, index: resolved.index })
-    try {
-      await chrome.bookmarks.move(source.id, { parentId: resolved.parentId, index: apiIndex })
-    } catch (e) {
-      console.warn('[FastBookmark] 侧边栏移动目录失败，回滚:', e)
-      bookmarks.applyRollbackDirMove(source.id, before)
-      toast.show(`移动目录「${dir.title}」失败，已还原`)
-    }
+    await bookmarks.moveDirectory(source.id, resolved)
   }
 
-  /** 把落点解析为书签的 {parentId, index}（store 侧语义） */
-  function resolveBookmarkTarget(
-    _source: Extract<SidebarDragSource, { kind: 'bookmark' }>,
-    target: SidebarDropTarget,
-  ): { parentId: string; index: number } {
+  /** 落点 -> 统一 childIds 目标位置；拖入目录 = 追加到末尾 */
+  function resolveTarget(target: SidebarDropTarget): MoveTarget {
     if (target.kind === 'dir') {
-      return { parentId: target.dirId, index: bookmarks.childBookmarks(target.dirId).length }
+      return { parentId: target.dirId, index: bookmarks.rawChildren(target.dirId).length }
     }
-    return { parentId: target.parentId, index: target.bmIndex }
-  }
-
-  /** 把落点解析为目录的 {parentId, index}（store 侧语义） */
-  function resolveDirTarget(
-    _source: Extract<SidebarDragSource, { kind: 'dir' }>,
-    target: SidebarDropTarget,
-  ): { parentId: string; index: number } {
-    if (target.kind === 'dir') {
-      return { parentId: target.dirId, index: bookmarks.childSubdirs(target.dirId).length }
-    }
-    return { parentId: target.parentId, index: target.dirIndex }
-  }
-
-  /** 同目录后移时，摘除后目标 index 需向前修正一位（与画布拖拽一致） */
-  function computeApiIndex(
-    source: SidebarDragSource,
-    target: SidebarDropTarget,
-    resolved: { parentId: string; index: number },
-  ): number {
-    void target
-    if (source.fromParentId === resolved.parentId) {
-      const fromIndex = source.fromIndex
-      if (fromIndex >= 0 && resolved.index > fromIndex) return resolved.index - 1
-    }
-    return resolved.index
+    return { parentId: target.parentId, index: target.index }
   }
 
   function labelOf(source: SidebarDragSource): string {

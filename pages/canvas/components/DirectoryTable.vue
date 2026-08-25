@@ -93,12 +93,8 @@ async function saveName() {
   const d = dir.value
   const title = nameDraft.value.trim()
   if (!d || !title || title === d.title) return
-  try {
-    await chrome.bookmarks.update(d.id, { title })
-    // 成功：onChanged 事件对账（reconcileChanged 会同步重算子孙 path）
-  } catch {
-    toast.show('重命名目录失败')
-  }
+  // store action：乐观更新 + 失败回滚 + toast（reconcileChanged 事件对账幂等）
+  await bookmarks.renameDirectory(d.id, title)
 }
 
 function cancelName() {
@@ -113,22 +109,18 @@ const deleteConfirmVisible = ref(false)
 function onRequestDelete(e: MouseEvent) {
   e.stopPropagation()
   if (isEmpty.value) {
-    void performDelete()
+    performDelete()
     return
   }
   deleteConfirmVisible.value = true
 }
 
-async function performDelete() {
+/** store action：乐观删除 + 失败恢复子树 + toast；positions 由 App 的 watcher 清理 */
+function performDelete() {
   const d = dir.value
   if (!d) return
   deleteConfirmVisible.value = false
-  try {
-    await chrome.bookmarks.removeTree(d.id)
-    // 成功：onRemoved 事件对账；positions 由 App 的 watcher 清理
-  } catch {
-    toast.show(`删除目录「${d.title}」失败`)
-  }
+  void bookmarks.deleteDirectory(d.id)
 }
 </script>
 

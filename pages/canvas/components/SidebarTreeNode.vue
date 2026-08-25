@@ -3,8 +3,8 @@
  * 侧边栏树节点（递归）：目录节点。
  * - 三角点击 -> 展开/折叠
  * - 标签单击 -> 定位到画布对应表（ctx.locateDir）
- * - 标签双击 -> 内联改目录名（chrome.bookmarks.update）
- * - 删除按钮 -> removeTree（空目录直删、非空弹确认；根目录禁用）
+ * - 标签双击 -> 内联改目录名（bookmarks.renameDirectory）
+ * - 删除按钮 -> bookmarks.deleteDirectory（空目录直删、非空弹确认；根目录禁用）
  * - 拖拽标签 -> 目录移动（ctx.drag，环检测在 composable）
  * 子项渲染：书签行在前、子目录在后（与 B2 一致），其间插入拖拽落点槽。
  */
@@ -78,12 +78,8 @@ async function saveName() {
   const d = dir.value
   const title = nameDraft.value.trim()
   if (!d || !title || title === d.title) return
-  try {
-    await chrome.bookmarks.update(d.id, { title })
-    // onChanged 事件对账（reconcileChanged 重算子孙 path）
-  } catch {
-    toast.show('重命名目录失败')
-  }
+  // store action：乐观更新 + 失败回滚 + toast（onChanged 事件对账幂等）
+  await bookmarks.renameDirectory(d.id, title)
 }
 function cancelName() {
   editCancelled = true
@@ -96,13 +92,7 @@ function onLabelPointerDown(e: PointerEvent) {
   if (isRoot.value) return // 根目录不可移动
   const d = dir.value
   if (!d) return
-  const fromIndex = d.parentId ? (bookmarks.childSubdirs(d.parentId).indexOf(props.dirId)) : 0
-  ctx.drag.onLabelPointerDown(e, {
-    kind: 'dir',
-    id: props.dirId,
-    fromParentId: d.parentId ?? '',
-    fromIndex,
-  })
+  ctx.drag.onLabelPointerDown(e, { kind: 'dir', id: props.dirId })
 }
 
 // ---- 删除 ----
@@ -112,21 +102,17 @@ const isEmpty = computed(() => bookmarkIds.value.length === 0 && subdirIds.value
 function onRequestDelete(e: MouseEvent) {
   e.stopPropagation()
   if (isEmpty.value) {
-    void performDelete()
+    performDelete()
     return
   }
   deleteConfirmVisible.value = true
 }
-async function performDelete() {
+/** store action：乐观删除 + 失败恢复子树 + toast；positions 由 App 的 watcher 清理 */
+function performDelete() {
   const d = dir.value
   if (!d) return
   deleteConfirmVisible.value = false
-  try {
-    await chrome.bookmarks.removeTree(d.id)
-    // onRemoved 事件对账；positions 由 App 的 watcher 清理
-  } catch {
-    toast.show(`删除目录「${d.title}」失败`)
-  }
+  void bookmarks.deleteDirectory(d.id)
 }
 
 // ---- 书签行（叶子）----
@@ -165,11 +151,7 @@ async function saveBookmarkEdit() {
     toast.show('URL 不能为空')
     return
   }
-  try {
-    await chrome.bookmarks.update(id, { title, url })
-  } catch {
-    toast.show('保存书签失败')
-  }
+  await bookmarks.editBookmark(id, { title, url })
 }
 function cancelBookmarkEdit() {
   bmEditCancelled = true
@@ -179,15 +161,8 @@ function cancelBookmarkEdit() {
 /** 书签行拖拽 */
 function onBookmarkPointerDown(e: PointerEvent, id: string) {
   if (e.button !== 0) return
-  const it = bookmarks.bookmark(id)
-  if (!it) return
-  const fromIndex = bookmarks.childBookmarks(it.parentId).indexOf(id)
-  ctx.drag.onLabelPointerDown(e, {
-    kind: 'bookmark',
-    id,
-    fromParentId: it.parentId,
-    fromIndex,
-  })
+  if (!bookmarks.bookmark(id)) return
+  ctx.drag.onLabelPointerDown(e, { kind: 'bookmark', id })
 }
 
 /** 书签删除 */
@@ -196,33 +171,18 @@ function onBookmarkDelete(e: MouseEvent, id: string) {
   const it = bookmarks.bookmark(id)
   if (!it) return
   if (settings.skipDeleteConfirm) {
-    void performBookmarkRemove(id)
+    performBookmarkRemove(id)
     return
   }
   // 复用目录删除确认弹窗的样式；此处用 window.confirm 简化单条书签
   if (window.confirm(`删除书签「${it.title || it.url}」？`)) {
-    void performBookmarkRemove(id)
+    performBookmarkRemove(id)
   }
 }
-async function performBookmarkRemove(id: string) {
-  const it = bookmarks.bookmark(id)
-  if (!it) return
-  const snapshot = { id, parentId: it.parentId, index: bookmarks.childBookmarks(it.parentId).indexOf(id) }
-  bookmarks.applyOptimisticRemove(id)
-  chrome.bookmarks.remove(id, () => {
-    const err = chrome.runtime.lastError
-    if (err) {
-      console.warn('[FastBookmark] 侧边栏删除书签失败，回滚:', err.message)
-      bookmarks.reconcileCreated({
-        id: snapshot.id,
-        parentId: snapshot.parentId,
-        title: it.title,
-        url: it.url,
-        index: snapshot.index,
-      })
-      toast.show(`删除「${it.title}」失败，已还原`)
-    }
-  })
+
+/** store action：乐观删除 + 失败回滚 + toast */
+function performBookmarkRemove(id: string) {
+  void bookmarks.deleteBookmark(id)
 }
 
 /** 该书签叶是否正被拖拽（淡化源行） */
@@ -231,24 +191,25 @@ function isLeafDragSource(id: string): boolean {
   return !!d && d.kind === 'bookmark' && d.id === id
 }
 
-// ---- 落点槽（书签在前、子目录在后；槽 = 在该位置插入）----
-// 合并子项顺序：bookmarks[0..B-1] + subdirs[0..S-1]；共 B+S+1 个槽。
-interface Slot { bmIndex: number; dirIndex: number }
-const slots = computed<Slot[]>(() => {
-  const B = bookmarkIds.value.length
-  const S = subdirIds.value.length
-  const total = B + S + 1
-  const out: Slot[] = []
-  for (let p = 0; p < total; p++) {
-    out.push({ bmIndex: Math.min(p, B), dirIndex: Math.max(0, p - B) })
+// ---- 落点槽（书签在前、子目录在后；槽 = 在该显示位置插入）----
+// 显示顺序：bookmarks[0..B-1] + subdirs[0..S-1]，共 B+S+1 个槽。
+// 槽的 data-slot-index 为统一 childIds 位置：「插到第 p 个显示子项之前」
+// = 该子项在 childIds 中的下标；末尾槽 = childIds.length（即 chrome API index 语义）。
+const slots = computed<number[]>(() => {
+  const mixed = bookmarks.rawChildren(props.dirId)
+  const posOf = new Map(mixed.map((id, i) => [id, i] as const))
+  const display = [...bookmarkIds.value, ...subdirIds.value]
+  const out: number[] = []
+  for (let p = 0; p <= display.length; p++) {
+    out.push(p < display.length ? (posOf.get(display[p]) ?? mixed.length) : mixed.length)
   }
   return out
 })
 
-/** 第 i 个槽是否当前命中 */
-function slotActive(s: Slot): boolean {
+/** 该槽是否当前命中 */
+function slotActive(index: number): boolean {
   const t = ctx.drag.dropTarget.value
-  return !!t && t.kind === 'slot' && t.parentId === props.dirId && t.bmIndex === s.bmIndex && t.dirIndex === s.dirIndex
+  return !!t && t.kind === 'slot' && t.parentId === props.dirId && t.index === index
 }
 </script>
 
@@ -287,8 +248,7 @@ function slotActive(s: Slot): boolean {
         <div
           class="tree-slot"
           :data-slot-parent="dirId"
-          :data-slot-bm-index="slot.bmIndex"
-          :data-slot-dir-index="slot.dirIndex"
+          :data-slot-index="slot"
           :class="{ active: slotActive(slot) }"
         />
         <!-- slot i 之后是第 i 个子项（若有） -->

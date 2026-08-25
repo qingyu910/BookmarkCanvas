@@ -9,9 +9,8 @@
  */
 
 import { computed, reactive, ref } from 'vue'
-import { useBookmarksStore, type MoveTarget } from '../../../src/stores/bookmarks'
+import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { usePositionsStore } from '../../../src/stores/positions'
-import { useToastStore } from '../../../src/stores/toast'
 import type { Point } from '../../../src/lib/layout'
 import { markDragEnd } from '../../../src/lib/dragGuard'
 import type { SidebarDrag, SidebarDragSource } from './useSidebarDrag'
@@ -28,7 +27,7 @@ export interface DropTarget {
 
 export type DragState =
   | { kind: 'table'; dirId: string; grabOffset: Point }
-  | { kind: 'row'; bookmarkId: string; fromParentId: string; fromIndex: number }
+  | { kind: 'row'; bookmarkId: string }
 
 /** 屏幕坐标系下的拖拽幽灵（跟随光标，渲染成行样式的副本） */
 export interface GhostInfo {
@@ -42,13 +41,11 @@ const DRAG_THRESHOLD_PX = 4
 
 export function useDragAndDrop(opts: {
   toContent: (clientX: number, clientY: number) => Point
-  onMovedOnwards?: (bookmarkId: string, target: MoveTarget) => void
   /** 侧边栏拖拽实例：行拖拽命中侧边栏树时复用其命中检测/提交与视觉反馈 */
   sidebarDrag?: SidebarDrag
 }) {
   const bookmarks = useBookmarksStore()
   const positions = usePositionsStore()
-  const toast = useToastStore()
   const sidebarDrag = opts.sidebarDrag
 
   /** 是否处于活跃拖拽（超过阈值后） */
@@ -82,15 +79,8 @@ export function useDragAndDrop(opts: {
 
   function onRowPointerDown(e: PointerEvent, bookmarkId: string) {
     if (e.button !== 0) return
-    const item = bookmarks.bookmark(bookmarkId)
-    if (!item) return
-    const siblings = bookmarks.childBookmarks(item.parentId)
-    press.state = {
-      kind: 'row',
-      bookmarkId,
-      fromParentId: item.parentId,
-      fromIndex: siblings.indexOf(bookmarkId),
-    }
+    if (!bookmarks.bookmark(bookmarkId)) return
+    press.state = { kind: 'row', bookmarkId }
     press.startX = e.clientX
     press.startY = e.clientY
     press.started = false
@@ -132,12 +122,7 @@ export function useDragAndDrop(opts: {
 
     // 优先检测侧边栏树落点（命中则驱动侧边栏视觉，跳过画布命中）
     if (sidebarDrag) {
-      const source: SidebarDragSource = {
-        kind: 'bookmark',
-        id: press.state.bookmarkId,
-        fromParentId: press.state.fromParentId,
-        fromIndex: press.state.fromIndex,
-      }
+      const source: SidebarDragSource = { kind: 'bookmark', id: press.state.bookmarkId }
       const sbTarget = sidebarDrag.hitTest(e.clientX, e.clientY, source)
       sidebarDrag.dropTarget.value = sbTarget
       if (sbTarget) {
@@ -201,13 +186,8 @@ export function useDragAndDrop(opts: {
     if (press.state && press.started && press.state.kind === 'row') {
       const sbTarget = sidebarDrag?.dropTarget.value
       if (sbTarget && sidebarDrag) {
-        // 命中侧边栏树：委托侧边栏提交（复用其 resolveTarget + apiIndex + 回滚）
-        const source: SidebarDragSource = {
-          kind: 'bookmark',
-          id: press.state.bookmarkId,
-          fromParentId: press.state.fromParentId,
-          fromIndex: press.state.fromIndex,
-        }
+        // 命中侧边栏树：委托侧边栏提交（复用其 resolveTarget + store action）
+        const source: SidebarDragSource = { kind: 'bookmark', id: press.state.bookmarkId }
         void sidebarDrag.commit(source, sbTarget)
       } else if (dropTarget.value) {
         void commitRowMove(press.state, dropTarget.value)
@@ -238,32 +218,16 @@ export function useDragAndDrop(opts: {
     dropTarget.value = null
   }
 
-  /** C3：乐观更新 -> chrome.bookmarks.move；失败回滚 + toast（G1） */
+  /** C3：委托 store action（乐观更新 -> chrome.bookmarks.move -> 失败回滚 + toast，G1） */
   async function commitRowMove(
     state: Extract<DragState, { kind: 'row' }>,
     target: DropTarget,
   ) {
-    const { bookmarkId, fromParentId, fromIndex } = state
-    const item = bookmarks.bookmark(bookmarkId)
-    if (!item) return
-
-    // 目标下标换算为「摘除后」语义（同表后移时向前修正一位）
-    let apiIndex = target.insertIndex
-    if (fromParentId === target.tableId && fromIndex >= 0 && target.insertIndex > fromIndex) {
-      apiIndex = target.insertIndex - 1
-    }
-
-    const before: MoveTarget = { parentId: fromParentId, index: fromIndex }
-    bookmarks.applyOptimisticMove(bookmarkId, { parentId: target.tableId, index: target.insertIndex })
-
-    try {
-      await chrome.bookmarks.move(bookmarkId, { parentId: target.tableId, index: apiIndex })
-      opts.onMovedOnwards?.(bookmarkId, { parentId: target.tableId, index: apiIndex })
-    } catch (e) {
-      console.warn('[FastBookmark] move 失败，回滚:', e)
-      bookmarks.applyRollbackMove(bookmarkId, before)
-      toast.show(`移动「${item.title}」失败，已还原`)
-    }
+    const { bookmarkId } = state
+    if (!bookmarks.bookmark(bookmarkId)) return
+    // 显示位置（书签列表下标）-> 统一 childIds 位置；同表后移的修正由 store action 处理
+    const index = bookmarks.bookmarkSlotToApiIndex(target.tableId, target.insertIndex)
+    await bookmarks.moveBookmark(bookmarkId, { parentId: target.tableId, index })
   }
 
   return {
