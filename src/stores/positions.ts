@@ -3,7 +3,7 @@
  */
 
 import { defineStore } from 'pinia'
-import { autoLayout, findFreeSlot, prunePositions, type PositionMap, type Point } from '../lib/layout'
+import { autoLayout, bringToFront, findFreeSlot, prunePositions, type PositionMap, type Point } from '../lib/layout'
 import { StorageKeys, chromeStorage, readJson, writeJson } from '../lib/storage'
 import { useBookmarksStore } from './bookmarks'
 
@@ -58,13 +58,25 @@ export const usePositionsStore = defineStore('positions', {
       this.scheduleSave()
     },
 
-    /** 拖表头移动整表（C1） */
+    /** 拖表头移动整表（C1）；保留该表已有层级 z，否则拖拽中会沉到被盖住 */
     moveTable(dirId: string, pos: Point) {
-      this.positions = { ...this.positions, [dirId]: pos }
+      const prev = this.positions[dirId]
+      this.positions = { ...this.positions, [dirId]: { ...pos, z: prev?.z } }
       this.scheduleSave()
     },
 
-    /** 整体替换位置（重新布局 / 随机打乱） */
+    /**
+     * 表格层级前置：表格被按下时调用（DirectoryTable 捕获阶段触发）。
+     * 已居顶则无操作（不触发写入）；z 随 fb_positions 一并持久化。
+     */
+    raiseTable(dirId: string) {
+      const next = bringToFront(this.positions, dirId)
+      if (!next) return
+      this.positions = next
+      this.scheduleSave()
+    },
+
+    /** 整体替换位置（重新布局 / 随机打乱；层级 z 一并重置为基础层） */
     replaceAll(next: PositionMap) {
       this.positions = next
       this.scheduleSave()

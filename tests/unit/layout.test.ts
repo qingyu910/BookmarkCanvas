@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   autoLayout,
   boundingBox,
+  bringToFront,
   columnLayout,
   findFreeSlot,
   prunePositions,
@@ -125,7 +126,21 @@ describe('columnLayout（重新布局：竖向铺满）', () => {
 })
 
 describe('randomLayout（随机打乱）', () => {
-  it('所有表落在视口范围内', () => {
+  it('表格互不重叠（格内抖动不越过格间距）', () => {
+    const ids = Array.from({ length: 12 }, (_, i) => `t${i}`)
+    const pos = randomLayout(ids, 1920, 1080)
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) {
+        const a = pos[ids[i]]
+        const b = pos[ids[j]]
+        const overlapX = a.x < b.x + TABLE_WIDTH && b.x < a.x + TABLE_WIDTH
+        const overlapY = a.y < b.y + TABLE_HEIGHT && b.y < a.y + TABLE_HEIGHT
+        expect(overlapX && overlapY, `${ids[i]} 与 ${ids[j]} 重叠`).toBe(false)
+      }
+    }
+  })
+
+  it('所有表落在视口范围内（表少时）', () => {
     const ids = ['a', 'b', 'c', 'd', 'e']
     const pos = randomLayout(ids, 1920, 1080, () => 0.99)
     for (const p of Object.values(pos)) {
@@ -138,10 +153,50 @@ describe('randomLayout（随机打乱）', () => {
 
   it('注入固定 rng 时结果可复现', () => {
     const ids = ['a', 'b', 'c']
-    const seq = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
-    let i = 0
-    const rng = () => seq[i++ % seq.length]
-    expect(randomLayout(ids, 1920, 1080, rng)).toEqual(randomLayout(ids, 1920, 1080, rng))
+    const makeRng = () => {
+      const seq = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+      let i = 0
+      return () => seq[i++ % seq.length]
+    }
+    expect(randomLayout(ids, 1920, 1080, makeRng())).toEqual(randomLayout(ids, 1920, 1080, makeRng()))
+  })
+
+  it('空目录集返回空映射', () => {
+    expect(randomLayout([], 1920, 1080)).toEqual({})
+  })
+})
+
+describe('bringToFront（表格层级前置）', () => {
+  it('把目标表提到其余所有表之上（z = max + 1）', () => {
+    const pos = bringToFront({ a: { x: 0, y: 0 }, b: { x: 0, y: 0, z: 3 } }, 'a')!
+    expect(pos.a.z).toBe(4)
+    expect(pos.b.z).toBe(3)
+  })
+
+  it('全部无 z 时提升到 1（基础层之上）', () => {
+    const pos = bringToFront({ a: { x: 0, y: 0 }, b: { x: 0, y: 0 } }, 'a')!
+    expect(pos.a.z).toBe(1)
+    expect(pos.b.z).toBeUndefined()
+  })
+
+  it('已严格居顶时返回 null（无变化）', () => {
+    expect(bringToFront({ a: { x: 0, y: 0, z: 5 }, b: { x: 0, y: 0, z: 2 } }, 'a')).toBeNull()
+  })
+
+  it('与其余最大 z 相同时仍会提升（同层可能被 DOM 序压住）', () => {
+    const pos = bringToFront({ a: { x: 0, y: 0, z: 3 }, b: { x: 0, y: 0, z: 3 } }, 'a')!
+    expect(pos.a.z).toBe(4)
+  })
+
+  it('目标不存在时返回 null', () => {
+    expect(bringToFront({}, 'a')).toBeNull()
+  })
+
+  it('不改动原 map（返回新对象）', () => {
+    const before = { a: { x: 0, y: 0 }, b: { x: 0, y: 0, z: 3 } }
+    const after = bringToFront(before, 'a')!
+    expect(before.a.z).toBeUndefined()
+    expect(after).not.toBe(before)
   })
 })
 

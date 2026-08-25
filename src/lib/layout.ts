@@ -8,8 +8,13 @@ export interface Point {
   y: number
 }
 
+/** 表格位置（含层级）：z 由「点击前置层级」维护（bringToFront），缺省 = 基础层（DOM 序） */
+export interface TablePos extends Point {
+  z?: number
+}
+
 export interface PositionMap {
-  [dirId: string]: Point
+  [dirId: string]: TablePos
 }
 
 /** 表格尺寸常量，与 DirectoryTable 组件保持一致（B3：宽约 320px） */
@@ -99,6 +104,22 @@ export function prunePositions(positions: PositionMap, liveIds: Set<string>): Po
 }
 
 /**
+ * 表格层级前置（用户功能）：把 dirId 提到其余所有表之上（z = 其余最大 z + 1）。
+ * 已严格高于其余所有表时返回 null（无变化，调用方跳过写入与持久化）。
+ * 不改动入参，返回新 map。
+ */
+export function bringToFront(positions: PositionMap, dirId: string): PositionMap | null {
+  const cur = positions[dirId]
+  if (!cur) return null
+  let maxOther = 0
+  for (const [id, p] of Object.entries(positions)) {
+    if (id !== dirId && p.z != null && p.z > maxOther) maxOther = p.z
+  }
+  if (cur.z != null && cur.z > maxOther) return null
+  return { ...positions, [dirId]: { ...cur, z: maxOther + 1 } }
+}
+
+/**
  * 重新布局（用户功能）：尽量竖向且铺满视口。
  * DFS 序（父子相邻）逐张向下装箱，当前列放不下时开新列（向右），整体水平居中。
  * heights 传真实表高（DOM 实测）；缺省退回估算值。
@@ -154,7 +175,10 @@ export function columnLayout(
 }
 
 /**
- * 随机打乱（用户功能）：所有表在视口范围内随机落位。
+ * 随机打乱（用户功能）：洗牌落位，保证表格互不重叠。
+ * 按视口宽高比估算网格，Fisher–Yates 洗牌格子后随机取 n 个安放（空洞随机分布），
+ * 格内随机抖动（幅度 ≤ GRID_GAP，与邻格至多相切不会相交）；整体居中于视口，
+ * 表多铺不下时区域可超出视口，由「适应内容」兜底呈现。
  * rng 可注入便于测试。
  */
 export function randomLayout(
@@ -163,12 +187,36 @@ export function randomLayout(
   viewportHeight: number,
   rng: () => number = Math.random,
 ): PositionMap {
-  const maxX = Math.max(0, viewportWidth - TABLE_WIDTH)
-  const maxY = Math.max(0, viewportHeight - TABLE_HEIGHT)
   const positions: PositionMap = {}
-  for (const id of dirIds) {
-    positions[id] = { x: Math.round(rng() * maxX), y: Math.round(rng() * maxY) }
+  const n = dirIds.length
+  if (!n) return positions
+
+  const colStep = TABLE_WIDTH + GRID_GAP
+  const rowStep = TABLE_HEIGHT + GRID_GAP
+  const aspect = viewportWidth > 0 && viewportHeight > 0 ? viewportWidth / viewportHeight : 16 / 9
+
+  // 网格规模：贴近视口宽高比，且不超过目录数
+  const cols = Math.min(n, Math.max(1, Math.round(Math.sqrt((n * aspect * rowStep) / colStep))))
+  const rows = Math.ceil(n / cols)
+
+  // 洗牌全部格子下标，取前 n 个
+  const cells = Array.from({ length: cols * rows }, (_, i) => i)
+  for (let i = cells.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[cells[i], cells[j]] = [cells[j], cells[i]]
   }
+
+  // 整体居中；网格超出视口时从 0 开始（超出部分交给适应内容）
+  const offsetX = Math.max(0, (viewportWidth - cols * colStep) / 2)
+  const offsetY = Math.max(0, (viewportHeight - rows * rowStep) / 2)
+
+  dirIds.forEach((id, i) => {
+    const cell = cells[i]
+    positions[id] = {
+      x: Math.round(offsetX + (cell % cols) * colStep + rng() * GRID_GAP),
+      y: Math.round(offsetY + Math.floor(cell / cols) * rowStep + rng() * GRID_GAP),
+    }
+  })
   return positions
 }
 

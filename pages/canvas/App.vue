@@ -25,6 +25,8 @@ let detach: (() => void) | null = null
 onMounted(async () => {
   await Promise.all([positions.load(), viewport.load(), theme.init(), settings.load(), sidebar.load()])
   await bookmarks.load()
+  // 默认展开第一级目录（依赖书签树就绪；旧版折叠数据在此迁移）
+  sidebar.initExpansion()
   // 目录集合变化（含首次）时重算位置：新目录补槽、已删除清理（F2）
   watch(
     () => bookmarks.directoryIds.join(','),

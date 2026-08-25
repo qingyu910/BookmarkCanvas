@@ -6,13 +6,16 @@
   "scripts": {
     "dev": "extension dev",
     "build": "extension build",
-    "pack": "node scripts/pack.mjs",
+    "pack": "node tools/pack.mjs",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test -c tests/e2e/playwright.config.ts"
   },
   "dependencies": {
+    "@fortawesome/fontawesome-svg-core": "^7.3.1",
+    "@fortawesome/free-solid-svg-icons": "^7.3.1",
+    "@fortawesome/vue-fontawesome": "^3.3.3",
     "pinia": "^2.2.6",
     "vue": "^3.5.13"
   },

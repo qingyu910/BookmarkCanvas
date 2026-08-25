@@ -16,7 +16,7 @@ const dir = computed(() => bookmarks.directory(props.dirId))
 
 <template>
   <div v-if="dir" class="subdir" :title="dir.path" @click="$emit('navigate', dirId)">
-    <span class="icon">{{ ICONS.FOLDER }}</span>
+    <span class="icon"><FontAwesomeIcon :icon="ICONS.FOLDER" /></span>
     <span class="name">{{ dir.title || '（未命名）' }}</span>
     <span class="path">{{ dir.path }}</span>
   </div>

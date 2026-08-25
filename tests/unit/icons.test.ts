@@ -1,16 +1,49 @@
 import { describe, expect, it } from 'vitest'
 import { ICONS } from '../../src/lib/icons'
 
+/** 全部图标槽位（防误删键；新增槽位时同步补充） */
+const EXPECTED_KEYS = [
+  'ZOOM_IN',
+  'ZOOM_OUT',
+  'RESET',
+  'FIT',
+  'RELAYOUT',
+  'SHUFFLE',
+  'CONFIRM_ON',
+  'CONFIRM_OFF',
+  'THEME_LIGHT',
+  'THEME_DARK',
+  'CHECK_ALL',
+  'EDIT',
+  'DELETE',
+  'FOLDER',
+  'STATUS_PENDING',
+  'STATUS_CHECKING',
+  'STATUS_REACHABLE',
+  'STATUS_UNREACHABLE',
+  'STATUS_REDIRECT',
+  'STATUS_REMAP',
+  'SAVE',
+  'CANCEL',
+  'CHEVRON_RIGHT',
+  'COLLAPSE_ALL',
+  'EXPAND_ALL',
+  'SIDEBAR_HIDE',
+  'SIDEBAR_SHOW',
+  'BOOKMARK',
+] as const
+
 describe('ICONS 常量表', () => {
-  it('含 VS15 的两个常量以 \\uFE0E 结尾（防不可见字符丢失）', () => {
-    expect(ICONS.CHECK_ALL.endsWith('\uFE0E')).toBe(true)
-    expect(ICONS.THEME_LIGHT.endsWith('\uFE0E')).toBe(true)
+  it('包含全部 28 个槽位，无多余键', () => {
+    expect(Object.keys(ICONS).sort()).toEqual([...EXPECTED_KEYS].sort())
   })
 
-  it('所有常量值为非空字符串', () => {
+  it('所有常量值为 FontAwesome IconDefinition 形状', () => {
     for (const [name, value] of Object.entries(ICONS)) {
-      expect(typeof value, name).toBe('string')
-      expect(value.length, name).toBeGreaterThan(0)
+      expect(value, name).toHaveProperty('prefix')
+      expect(value, name).toHaveProperty('iconName')
+      expect(value, name).toHaveProperty('icon')
+      expect(Array.isArray(value.icon), name).toBe(true)
     }
   })
 })

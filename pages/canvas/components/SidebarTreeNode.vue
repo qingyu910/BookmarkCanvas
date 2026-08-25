@@ -34,7 +34,7 @@ const dir = computed(() => bookmarks.directory(props.dirId))
 const bookmarkIds = computed(() => bookmarks.childBookmarks(props.dirId))
 const subdirIds = computed(() => bookmarks.childSubdirs(props.dirId))
 const isRoot = computed(() => bookmarks.rootId === props.dirId)
-const expanded = computed(() => !sidebar.isDirCollapsed(props.dirId))
+const expanded = computed(() => sidebar.isDirExpanded(props.dirId))
 const hasChildren = computed(() => bookmarkIds.value.length + subdirIds.value.length > 0)
 
 // 拖拽视觉反馈
@@ -222,8 +222,8 @@ function slotActive(index: number): boolean {
       @dblclick="startEdit"
       @pointerdown="onLabelPointerDown"
     >
-      <span class="chevron" :class="{ expanded, empty: !hasChildren }" @pointerdown.stop @click="toggleExpand">{{ ICONS.CHEVRON_RIGHT }}</span>
-      <span class="dir-icon">{{ ICONS.FOLDER }}</span>
+      <span class="chevron" :class="{ expanded, empty: !hasChildren }" @pointerdown.stop @click="toggleExpand"><FontAwesomeIcon :icon="ICONS.CHEVRON_RIGHT" /></span>
+      <span class="dir-icon"><FontAwesomeIcon :icon="ICONS.FOLDER" /></span>
       <input
         v-if="editing"
         v-model="nameDraft"
@@ -237,8 +237,8 @@ function slotActive(index: number): boolean {
       />
       <span v-else class="dir-name" :title="dir.path">{{ dir.title || '（未命名）' }}</span>
       <span v-if="!isRoot" class="node-actions" @pointerdown.stop @click.stop>
-        <button type="button" class="nbtn edit-btn" title="重命名" @click="startEdit">{{ ICONS.EDIT }}</button>
-        <button type="button" class="nbtn del-btn" title="删除" @click="onRequestDelete">{{ ICONS.DELETE }}</button>
+        <button type="button" class="nbtn edit-btn" title="重命名" @click="startEdit"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
+        <button type="button" class="nbtn del-btn" title="删除" @click="onRequestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
       </span>
     </div>
 
@@ -262,19 +262,19 @@ function slotActive(index: number): boolean {
             @dblclick="(e: MouseEvent) => startBookmarkEdit(e, bookmarkIds[i])"
             @pointerdown="(e: PointerEvent) => onBookmarkPointerDown(e, bookmarkIds[i])"
           >
-            <span class="leaf-icon">{{ ICONS.BOOKMARK }}</span>
+            <span class="leaf-icon"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></span>
             <template v-if="bookmarkEditingId === bookmarkIds[i]">
               <div class="leaf-edit" @pointerdown.stop @click.stop>
                 <input v-model="bmTitleDraft" class="tree-edit-input" placeholder="标题" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" />
                 <input v-model="bmUrlDraft" class="tree-edit-input" placeholder="URL" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" @blur="saveBookmarkEdit" />
               </div>
-              <button type="button" class="nbtn ok-btn" title="保存" @pointerdown.stop @click.stop="saveBookmarkEdit">{{ ICONS.SAVE }}</button>
-              <button type="button" class="nbtn del-btn" title="取消" @pointerdown.stop @click.stop="cancelBookmarkEdit">{{ ICONS.CANCEL }}</button>
+              <button type="button" class="nbtn ok-btn" title="保存" @pointerdown.stop @click.stop="saveBookmarkEdit"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
+              <button type="button" class="nbtn del-btn" title="取消" @pointerdown.stop @click.stop="cancelBookmarkEdit"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
             </template>
             <template v-else>
               <span class="leaf-name" :title="bookmarks.bookmark(bookmarkIds[i])?.url">{{ bookmarks.bookmark(bookmarkIds[i])?.title || bookmarks.bookmark(bookmarkIds[i])?.url }}</span>
               <span class="node-actions" @pointerdown.stop @click.stop>
-                <button type="button" class="nbtn del-btn" title="删除" @click="(e: MouseEvent) => onBookmarkDelete(e, bookmarkIds[i])">{{ ICONS.DELETE }}</button>
+                <button type="button" class="nbtn del-btn" title="删除" @click="(e: MouseEvent) => onBookmarkDelete(e, bookmarkIds[i])"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
               </span>
             </template>
           </div>

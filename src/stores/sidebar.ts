@@ -1,10 +1,14 @@
 /**
- * 侧边栏 store：宽度 / 折叠状态 / 折叠的目录集合。
+ * 侧边栏 store：宽度 / 折叠状态 / 展开的目录集合。
  * 持久化 fb_sidebar；读写失败降级内存态（沿用 storage 约定）。
+ * 展开语义（显式展开集合）：未列出的目录默认收起；
+ * 全新安装或旧版数据迁移时默认展开第一级（顶层目录中未被旧版折叠者），
+ * 该初始化需书签树就绪，由 App 在 bookmarks.load() 后调 initExpansion()。
  */
 
 import { defineStore } from 'pinia'
 import { StorageKeys, chromeStorage, readJson, writeJson, type SidebarState } from '../lib/storage'
+import { useBookmarksStore } from './bookmarks'
 
 const SAVE_DEBOUNCE_MS = 400
 export const SIDEBAR_MIN_WIDTH = 200
@@ -20,15 +24,19 @@ export const useSidebarStore = defineStore('sidebar', {
   state: () => ({
     width: DEFAULT_WIDTH,
     collapsed: false,
-    /** 处于折叠状态的目录 id（默认全展开，仅记被折叠项） */
-    collapsedDirIds: [] as string[],
+    /** 处于展开状态的目录 id（未列出的默认收起） */
+    expandedDirIds: [] as string[],
     loaded: false,
+    /** 书签树就绪后是否已应用默认展开（内部状态，不持久化） */
+    _expansionInitialized: false,
+    /** 旧版折叠集合（迁移用；书签树就绪前暂存） */
+    _legacyCollapsedDirIds: [] as string[],
     _saveTimer: null as ReturnType<typeof setTimeout> | null,
   }),
 
   getters: {
-    isDirCollapsed(state): (dirId: string) => boolean {
-      return (dirId: string) => state.collapsedDirIds.includes(dirId)
+    isDirExpanded(state): (dirId: string) => boolean {
+      return (dirId: string) => state.expandedDirIds.includes(dirId)
     },
   },
 
@@ -38,11 +46,33 @@ export const useSidebarStore = defineStore('sidebar', {
       if (saved && typeof saved === 'object') {
         if (typeof saved.width === 'number') this.width = clampWidth(saved.width)
         if (typeof saved.collapsed === 'boolean') this.collapsed = saved.collapsed
-        if (Array.isArray(saved.collapsedDirIds)) {
-          this.collapsedDirIds = saved.collapsedDirIds.filter((x): x is string => typeof x === 'string')
+        if (Array.isArray(saved.expandedDirIds)) {
+          // 新版数据：直接恢复展开集合
+          this.expandedDirIds = saved.expandedDirIds.filter((x): x is string => typeof x === 'string')
+          this._expansionInitialized = true
+        } else {
+          // 旧版（折叠集合语义）或字段缺失：暂存，待书签树就绪后迁移
+          this._legacyCollapsedDirIds = Array.isArray(saved.collapsedDirIds)
+            ? saved.collapsedDirIds.filter((x): x is string => typeof x === 'string')
+            : []
         }
       }
       this.loaded = true
+    },
+
+    /**
+     * 应用默认展开（书签树就绪后由 App 调用，幂等）：
+     * 展开第一级目录，其中旧版数据已收起的顶层目录尊重原状。
+     */
+    initExpansion() {
+      if (this._expansionInitialized) return
+      this._expansionInitialized = true
+      const bookmarks = useBookmarksStore()
+      const rootId = bookmarks.rootId
+      if (!rootId) return
+      const collapsed = new Set(this._legacyCollapsedDirIds)
+      this._legacyCollapsedDirIds = []
+      this.expandedDirIds = bookmarks.childSubdirs(rootId).filter((id) => !collapsed.has(id))
     },
 
     toggleCollapse() {
@@ -57,31 +87,29 @@ export const useSidebarStore = defineStore('sidebar', {
 
     /** 切换某目录的展开/折叠 */
     toggleDir(dirId: string) {
-      const i = this.collapsedDirIds.indexOf(dirId)
-      if (i >= 0) this.collapsedDirIds.splice(i, 1)
-      else this.collapsedDirIds.push(dirId)
+      const i = this.expandedDirIds.indexOf(dirId)
+      if (i >= 0) this.expandedDirIds.splice(i, 1)
+      else this.expandedDirIds.push(dirId)
       this.scheduleSave()
     },
 
     /** 确保某目录展开（定位时调用，便于其表可见） */
     ensureExpanded(dirId: string) {
-      const i = this.collapsedDirIds.indexOf(dirId)
-      if (i >= 0) {
-        this.collapsedDirIds.splice(i, 1)
-        this.scheduleSave()
-      }
-    },
-
-    /** 一键折叠：将给定目录集合全部置为折叠态（去重） */
-    collapseAll(ids: string[]) {
-      this.collapsedDirIds = [...new Set(ids)]
+      if (this.expandedDirIds.includes(dirId)) return
+      this.expandedDirIds.push(dirId)
       this.scheduleSave()
     },
 
-    /** 一键展开：清空折叠集合 */
-    expandAll() {
-      if (this.collapsedDirIds.length === 0) return
-      this.collapsedDirIds = []
+    /** 一键折叠：清空展开集合（全部收起） */
+    collapseAll() {
+      if (this.expandedDirIds.length === 0) return
+      this.expandedDirIds = []
+      this.scheduleSave()
+    },
+
+    /** 一键展开：将给定目录集合全部置为展开态（去重） */
+    expandAll(ids: string[]) {
+      this.expandedDirIds = [...new Set(ids)]
       this.scheduleSave()
     },
 
@@ -92,7 +120,7 @@ export const useSidebarStore = defineStore('sidebar', {
         void writeJson(chromeStorage, StorageKeys.SIDEBAR_KEY, {
           width: this.width,
           collapsed: this.collapsed,
-          collapsedDirIds: this.collapsedDirIds,
+          expandedDirIds: this.expandedDirIds,
         } satisfies SidebarState)
       }, SAVE_DEBOUNCE_MS)
     },

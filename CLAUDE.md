@@ -37,7 +37,7 @@ npm run e2e          # Playwright 烟囱测试
 
 ### 侧边栏（书签树）
 
-`Sidebar.vue`（外壳，调宽/折叠/拖拽窗口监听）+ `SidebarTreeNode.vue`（递归目录节点，含书签叶子行）+ `useSidebarDrag` composable。状态在 `useSidebarStore`（`fb_sidebar`：width/collapsed/collapsedDirIds）。树内拖拽是独立于画布拖拽的第二套 pointer DnD：落点两种——插入槽（`.tree-slot`，携带 `data-slot-index` 统一 childIds 位置）和拖入目录（`data-dir-drop`）。目录拖拽做环检测（`bookmarks.descendantDirIds`，不可拖入自身/后代）。树节点操作（改名/删除/移动）全部委托 store 高层 action（`renameDirectory`/`deleteDirectory`/`moveBookmark`/`moveDirectory` 等），不直接调 `chrome.bookmarks.*`。
+`Sidebar.vue`（外壳，调宽/折叠/拖拽窗口监听）+ `SidebarTreeNode.vue`（递归目录节点，含书签叶子行）+ `useSidebarDrag` composable。状态在 `useSidebarStore`（`fb_sidebar`：width/collapsed/expandedDirIds；展开语义为**显式展开集合**，未列出默认收起，首次/旧版迁移默认展开第一级，`initExpansion` 须在 `bookmarks.load()` 之后调用）。树内拖拽是独立于画布拖拽的第二套 pointer DnD：落点两种——插入槽（`.tree-slot`，携带 `data-slot-index` 统一 childIds 位置）和拖入目录（`data-dir-drop`）。目录拖拽做环检测（`bookmarks.descendantDirIds`，不可拖入自身/后代）。树节点操作（改名/删除/移动）全部委托 store 高层 action（`renameDirectory`/`deleteDirectory`/`moveBookmark`/`moveDirectory` 等），不直接调 `chrome.bookmarks.*`。
 
 ### 分层
 
@@ -53,7 +53,7 @@ npm run e2e          # Playwright 烟囱测试
 
 **拖拽提交**：`useDragAndDrop.commitRowMove` / `useSidebarDrag.commit` 只负责把显示落点换算为统一 childIds 位置（store 提供 `bookmarkSlotToApiIndex`/`rawChildren` 辅助），再委托 `moveBookmark/moveDirectory`。同目录后移时目标 index 减一的修正在 action 内部完成。
 
-**坐标体系**：单一 transform 容器 `translate(tx,ty) scale(s)`，表格绝对定位，位置存的是**内容坐标**。屏幕→内容换算统一走 `useCanvasTransform.toContent`，勿手算。布局常量（`TABLE_WIDTH=320` 等）定义在 `src/lib/layout.ts`，与组件尺寸约定保持一致（B3）。
+**坐标体系**：单一 transform 容器 `translate(tx,ty) scale(s)`，表格绝对定位，位置存的是**内容坐标**。屏幕→内容换算统一走 `useCanvasTransform.toContent`，勿手算。布局常量（`TABLE_WIDTH=320` 等）定义在 `src/lib/layout.ts`，与组件尺寸约定保持一致（B3）。表格层级为 positions 条目上的可选 `z`（`layout.bringToFront` 纯函数 + positions store 的 `raiseTable`；入口两处：DirectoryTable 根节点捕获阶段 pointerdown、侧边栏定位 onLocateDir/onLocateBookmark；`moveTable` 保留 z，重新布局/打乱会重置）。
 
 **持久化**：`chrome.storage.local`，键 `fb_positions` / `fb_viewport` / `fb_theme` / `fb_skip_delete_confirm`（见 `src/lib/storage.ts` 的 `StorageKeys`），写入统一 400ms 去抖。读写失败降级内存态（`console.warn`，不抛错）——保持这个约定，不要在存储路径上加会抛出的代码。
 
@@ -61,10 +61,12 @@ npm run e2e          # Playwright 烟囱测试
 
 - **连通性检测在画布页直接 fetch，不走 background**：MV3 给扩展页面授予 `host_permissions` 跨域 fetch 权限，而 background SW 在长 fetch 期间可能被 Chrome 终止导致 `sendMessage` 回调永不触发。background 的消息处理器保留但画布不使用它；不要"顺手"改回走消息往返。
 - **行内按钮（连通性/删除）可点击而不触发拖拽**：靠组件在 `pointerdown` 时 `stopPropagation`（C4）+ 4px 拖拽阈值 + `dragGuard` 吞掉拖拽结束后的补发 click。三者缺一会导致按钮误触发拖拽或拖拽后误触发点击。
+- **图标是 FontAwesome SVG 内联图标**（`src/lib/icons.ts` 集中定义 `ICONS` 常量表，值为 `IconDefinition`，界面统一引用）：`pages/canvas/main.ts` 全局注册 `<FontAwesomeIcon>` 组件，模板里 `<FontAwesomeIcon :icon="ICONS.X" />`。SVG 为 `1em` + `fill: currentColor`，尺寸随容器 `font-size`、颜色随主题自动适配；`.spin`/`.chevron` 等旋转动画作用在包裹元素上，勿移到图标本身。新增图标从 `@fortawesome/free-solid-svg-icons` 具名导入（v6+ 命名，如 `faMagnifyingGlassPlus`），并在 `tests/unit/icons.test.ts` 的键清单中登记。
+- **`scripts/` 是 extension.js 保留目录**：与 `pages/` 一样，其中的脚本文件会被自动当作扩展入口编译（`public/` 则是原样拷贝进产物）。Node 工具脚本（如打包脚本 `tools/pack.mjs`）不要放进 `scripts/`/`pages/`/`public/`，否则构建会报 swc 语法错。
 - **样式写在页面目录的 `styles.css`**（如 `pages/canvas/styles.css`），不用 SFC `<style>` 块（与构建链不兼容，沿用现状）。主题切换靠 `<html data-theme="...">` + CSS 变量。
 - 需求中明确不做（v1 非目标）：视口虚拟化、后台批量探测、画布内新建目录、跨设备同步、子目录整夹拖拽、触屏优化。
 
 ## 测试约定
 
-- 单测只覆盖 `src/lib/` 纯逻辑（layout / storage / connectivity / tree / cache-reactivity），node 环境，无 DOM。新增纯逻辑函数应可通过依赖注入测试。
+- 单测只覆盖 `src/lib/` 纯逻辑（layout / storage / connectivity / tree / icons / cache-reactivity），node 环境，无 DOM。新增纯逻辑函数应可通过依赖注入测试。
 - e2e 仅一条烟囱（打开画布见到表格）；`tests/e2e/debug-drag.ts` 是调试脚本不是用例（Playwright 只收 `*.spec.ts`）。

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// scripts/pack.mjs
+// tools/pack.mjs
 // FastBookmark 打包脚本：校验 -> build -> 校验产物 -> 生成 Chrome Web Store 上传 zip
 // 用法：npm run pack
 // 校验项（任一失败以非零码退出）：

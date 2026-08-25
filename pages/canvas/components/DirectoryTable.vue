@@ -7,7 +7,8 @@ import { computed, ref } from 'vue'
 import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useConnectivityStore } from '../../../src/stores/connectivity'
 import { useToastStore } from '../../../src/stores/toast'
-import { TABLE_WIDTH, type Point } from '../../../src/lib/layout'
+import { usePositionsStore } from '../../../src/stores/positions'
+import { TABLE_WIDTH } from '../../../src/lib/layout'
 import { ICONS } from '../../../src/lib/icons'
 import type { DropTarget } from '../composables/useDragAndDrop'
 import BookmarkRow from './BookmarkRow.vue'
@@ -17,6 +18,8 @@ const props = defineProps<{
   dirId: string
   x: number
   y: number
+  /** 层级（被按下时前置维护并持久化）；未设置 = 基础层（DOM 序） */
+  z?: number
   /** 全局拖拽进行中（抑制 hover） */
   dragging: boolean
   dropHighlight: boolean
@@ -38,6 +41,7 @@ const emit = defineEmits<{
 const bookmarks = useBookmarksStore()
 const connectivity = useConnectivityStore()
 const toast = useToastStore()
+const positions = usePositionsStore()
 
 const dir = computed(() => bookmarks.directory(props.dirId))
 const bookmarkIds = computed(() => bookmarks.childBookmarks(props.dirId))
@@ -51,7 +55,14 @@ const style = computed(() => ({
   left: `${props.x}px`,
   top: `${props.y}px`,
   width: `${TABLE_WIDTH}px`,
+  // undefined 时 Vue 省略该属性 -> 基础层（.table-dragging 的 CSS z-index 兜底仍生效）
+  zIndex: props.z,
 }))
+
+/** 任意按下即前置本表层级（捕获阶段：先于行/按钮自身的 stopPropagation 触发） */
+function onRaise() {
+  positions.raiseTable(props.dirId)
+}
 
 // ---- 批量连通性检测 ----
 const batchChecking = ref(false)
@@ -130,6 +141,7 @@ function performDelete() {
     :class="{ 'drop-target': dropHighlight, 'table-dragging': tableDragging }"
     :style="style"
     :data-dir-id="dirId"
+    @pointerdown.capture="onRaise"
   >
     <!-- 表头 = 目录名 + 父路径，兼作整表拖拽手柄（B3/C1）；右侧为目录操作按钮 -->
     <div class="fb-table-header" @pointerdown="(e) => emit('headerPointerdown', e)">
@@ -146,10 +158,10 @@ function performDelete() {
         <span v-else class="title" :title="dir?.title">{{ dir?.title || '（未命名）' }}</span>
         <span class="header-actions" @pointerdown.stop>
           <button type="button" :title="batchChecking ? '正在检测…' : '批量检测连通性'" class="hbtn" @click="checkAll">
-            <span :class="{ spin: batchChecking }">{{ batchChecking ? ICONS.STATUS_CHECKING : ICONS.CHECK_ALL }}</span>
+            <span :class="{ spin: batchChecking }"><FontAwesomeIcon :icon="batchChecking ? ICONS.STATUS_CHECKING : ICONS.CHECK_ALL" /></span>
           </button>
-          <button v-if="!isRoot" type="button" title="重命名目录" class="hbtn" @click="startEditName">{{ ICONS.EDIT }}</button>
-          <button v-if="!isRoot" type="button" title="删除目录" class="hbtn" @click="onRequestDelete">{{ ICONS.DELETE }}</button>
+          <button v-if="!isRoot" type="button" title="重命名目录" class="hbtn" @click="startEditName"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
+          <button v-if="!isRoot" type="button" title="删除目录" class="hbtn" @click="onRequestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
         </span>
       </div>
       <span class="path" :title="dir?.path">{{ dir?.path || '—' }}</span>

@@ -1,34 +1,67 @@
 /**
- * 图标常量：统一单色 Unicode 文本符号，颜色继承 currentColor，随主题自动适配。
- * 注意：CHECK_ALL / THEME_LIGHT 结尾的 U+FE0E 是不可见的 VS15 强制单色字符
- * （此处用可见转义书写），手动编辑时勿删。
+ * 图标常量：统一使用 FontAwesome（SVG 版），值类型为 IconDefinition。
+ * 渲染走全局注册的 `<FontAwesomeIcon>` 组件（见 pages/canvas/main.ts），
+ * SVG fill 继承 currentColor、尺寸随容器 font-size（1em），自动适配主题。
+ * 新增图标时从 @fortawesome/free-solid-svg-icons 具名导入（v6+ 命名）。
  */
+import {
+  faAnglesDown,
+  faAnglesLeft,
+  faAnglesRight,
+  faAnglesUp,
+  faArrowUpRightFromSquare,
+  faBell,
+  faBellSlash,
+  faBolt,
+  faBookmark,
+  faCheck,
+  faChevronRight,
+  faCircleCheck,
+  faCircleQuestion,
+  faCircleXmark,
+  faExpand,
+  faFolder,
+  faHouse,
+  faMagnifyingGlassMinus,
+  faMagnifyingGlassPlus,
+  faMoon,
+  faPencil,
+  faRightLeft,
+  faShuffle,
+  faSpinner,
+  faSun,
+  faTableCellsLarge,
+  faTrashCan,
+  faXmark,
+} from '@fortawesome/free-solid-svg-icons'
+
 export const ICONS = {
-  ZOOM_IN: '＋',
-  ZOOM_OUT: '－',
-  RESET: '⌂',
-  FIT: '◱',
-  RELAYOUT: '⊞',
-  SHUFFLE: '⤨',
-  CONFIRM_ON: '⊙', // 删除确认：开（需确认）
-  CONFIRM_OFF: '⊘', // 删除确认：关（直接删）
-  THEME_LIGHT: '☀\uFE0E', // ☀ + VS15
-  THEME_DARK: '☾',
-  CHECK_ALL: '⚡\uFE0E', // ⚡ + VS15
-  EDIT: '✎',
-  DELETE: '✕',
-  FOLDER: '🗀',
-  STATUS_PENDING: '◌',
-  STATUS_CHECKING: '⟳',
-  STATUS_REACHABLE: '●',
-  STATUS_UNREACHABLE: '✕',
-  STATUS_REDIRECT: '↪',
-  STATUS_REMAP: '⇄',
-  SAVE: '✓',
-  CANCEL: '✕',
-  CHEVRON_RIGHT: '▸',
-  CHEVRON_DOWN: '▾',
-  SIDEBAR_HIDE: '◀',
-  SIDEBAR_SHOW: '▶',
-  BOOKMARK: '★',
+  ZOOM_IN: faMagnifyingGlassPlus,
+  ZOOM_OUT: faMagnifyingGlassMinus,
+  RESET: faHouse,
+  FIT: faExpand,
+  RELAYOUT: faTableCellsLarge,
+  SHUFFLE: faShuffle,
+  CONFIRM_ON: faBell, // 删除确认：开（需确认）
+  CONFIRM_OFF: faBellSlash, // 删除确认：关（直接删）
+  THEME_LIGHT: faSun,
+  THEME_DARK: faMoon,
+  CHECK_ALL: faBolt,
+  EDIT: faPencil,
+  DELETE: faTrashCan,
+  FOLDER: faFolder,
+  STATUS_PENDING: faCircleQuestion,
+  STATUS_CHECKING: faSpinner,
+  STATUS_REACHABLE: faCircleCheck,
+  STATUS_UNREACHABLE: faCircleXmark,
+  STATUS_REDIRECT: faArrowUpRightFromSquare,
+  STATUS_REMAP: faRightLeft,
+  SAVE: faCheck,
+  CANCEL: faXmark,
+  CHEVRON_RIGHT: faChevronRight,
+  COLLAPSE_ALL: faAnglesUp, // 侧边栏：全部折叠
+  EXPAND_ALL: faAnglesDown, // 侧边栏：全部展开
+  SIDEBAR_HIDE: faAnglesLeft,
+  SIDEBAR_SHOW: faAnglesRight,
+  BOOKMARK: faBookmark,
 } as const

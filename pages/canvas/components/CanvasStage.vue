@@ -124,8 +124,9 @@ function shuffle() {
 
 // ---- 侧边栏定位 + 高亮 ----
 
-/** 侧边栏单击目录：平移画布使该表居中 */
+/** 侧边栏单击目录：前置该表层级 + 平移画布使该表居中 */
 function onLocateDir(dirId: string) {
+  positions.raiseTable(dirId)
   const pos = positions.positions[dirId]
   if (pos) transform.centerOn(pos.x, pos.y, TABLE_WIDTH, TABLE_HEIGHT)
 }
@@ -143,11 +144,12 @@ function expandAncestors(dirId: string) {
 const highlightBookmarkId = ref<string | null>(null)
 let highlightTimer: ReturnType<typeof setTimeout> | null = null
 
-/** 侧边栏单击书签：定位到父目录表 + 闪烁高亮该行 */
+/** 侧边栏单击书签：定位到父目录表（前置层级）+ 闪烁高亮该行 */
 function onLocateBookmark(id: string) {
   const it = bookmarks.bookmark(id)
   if (!it) return
   expandAncestors(it.parentId)
+  positions.raiseTable(it.parentId)
   const pos = positions.positions[it.parentId]
   if (pos) transform.centerOn(pos.x, pos.y, TABLE_WIDTH, TABLE_HEIGHT)
   highlightBookmarkId.value = id
@@ -171,6 +173,7 @@ function onLocateBookmark(id: string) {
           :dir-id="t.id"
           :x="t.pos.x"
           :y="t.pos.y"
+          :z="t.pos.z"
           :dragging="dndActive"
           :drop-highlight="dndDropTarget?.tableId === t.id"
           :drop-line="dndDropTarget?.tableId === t.id ? dndDropTarget : null"

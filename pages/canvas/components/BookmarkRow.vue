@@ -8,6 +8,7 @@ import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useConnectivityStore } from '../../../src/stores/connectivity'
 import { useToastStore } from '../../../src/stores/toast'
 import { useSettingsStore } from '../../../src/stores/settings'
+import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { isDomainRemap, isRedirected, type ConnStatus } from '../../../src/lib/connectivity'
 import { shouldSuppressClick } from '../../../src/lib/dragGuard'
 import { ICONS } from '../../../src/lib/icons'
@@ -134,14 +135,14 @@ function confirmDelete() {
   performRemove(target.id)
 }
 
-const statusIcon = computed<Record<ConnStatus, string>>(() => ({
+const statusIcon = computed<Record<ConnStatus, IconDefinition>>(() => ({
   pending: ICONS.STATUS_PENDING,
   checking: ICONS.STATUS_CHECKING,
   reachable: ICONS.STATUS_REACHABLE,
   unreachable: ICONS.STATUS_UNREACHABLE,
 }))
-/** 连通性按钮最终图标：重定向用 ↪、域名重映射用 ⇄ */
-const checkIcon = computed(() => {
+/** 连通性按钮最终图标：跳转用外链箭头、域名重映射用左右箭头 */
+const checkIcon = computed<IconDefinition>(() => {
   if (status.value === 'checking') return ICONS.STATUS_CHECKING
   if (status.value === 'reachable') {
     if (redirectInfo.value?.kind === 'remap') return ICONS.STATUS_REMAP
@@ -160,17 +161,19 @@ const checkTitle = computed(() => {
   return '可达'
 })
 
-/** 单击书签行 -> 新标签页打开（前台） */
+/** 单击书签行 -> 新标签页打开（前台）；编辑态不跳转 */
 function onRowClick() {
+  if (editing.value) return
   if (shouldSuppressClick()) return
   if (!item.value?.url) return
   chrome.tabs.create({ url: item.value.url })
 }
 
-/** 中键 -> 后台打开标签页（并阻止中键自动滚动） */
+/** 中键 -> 后台打开标签页（并阻止中键自动滚动）；编辑态不跳转 */
 function onRowAuxClick(e: MouseEvent) {
   if (e.button !== 1) return
   e.preventDefault()
+  if (editing.value) return
   if (shouldSuppressClick()) return
   if (!item.value?.url) return
   chrome.tabs.create({ url: item.value.url, active: false })
@@ -191,12 +194,14 @@ function onRowAuxClick(e: MouseEvent) {
   >
     <!-- 编辑模式：标题 + URL 两个输入框 -->
     <template v-if="editing">
-      <div class="edit-fields" @pointerdown.stop>
+      <!-- 编辑态：输入区的 pointerdown/click/auxclick 均不冒泡到整行，
+           否则点输入框会触发行点击跳转（同侧边栏 .leaf-edit 模式） -->
+      <div class="edit-fields" @pointerdown.stop @click.stop @auxclick.stop>
         <input v-model="titleDraft" class="edit-input" placeholder="标题" @keydown.enter="saveEdit" @keydown.esc="cancelEdit" />
         <input v-model="urlDraft" class="edit-input" placeholder="URL" @keydown.enter="saveEdit" @keydown.esc="cancelEdit" />
       </div>
-      <button type="button" class="btn ok" title="保存" @pointerdown.stop @click.stop="saveEdit">{{ ICONS.SAVE }}</button>
-      <button type="button" class="btn del" title="取消" @pointerdown.stop @click.stop="cancelEdit">{{ ICONS.CANCEL }}</button>
+      <button type="button" class="btn ok" title="保存" @pointerdown.stop @click.stop="saveEdit"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
+      <button type="button" class="btn del" title="取消" @pointerdown.stop @click.stop="cancelEdit"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
     </template>
 
     <!-- 普通模式 -->
@@ -215,13 +220,13 @@ function onRowAuxClick(e: MouseEvent) {
         @click.stop
         @auxclick.stop
       >
-        <span :class="{ spin: status === 'checking' }">{{ checkIcon }}</span>
+        <span :class="{ spin: status === 'checking' }"><FontAwesomeIcon :icon="checkIcon" /></span>
       </button>
       <button type="button" class="btn edit" title="编辑标题/URL" @pointerdown.stop @click.stop="startEdit">
-        {{ ICONS.EDIT }}
+        <FontAwesomeIcon :icon="ICONS.EDIT" />
       </button>
       <button type="button" class="btn del" title="删除" @pointerdown="onDeleteClick" @click.stop @auxclick.stop>
-        {{ ICONS.DELETE }}
+        <FontAwesomeIcon :icon="ICONS.DELETE" />
       </button>
     </template>
   </div>

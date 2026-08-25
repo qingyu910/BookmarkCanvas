@@ -33,17 +33,23 @@ provide('fb-sidebar-ctx', {
 const rootId = computed(() => bookmarks.rootId)
 /** 顶层目录（跳过空名的根容器，直接渲染书签栏/其他书签等） */
 const topDirIds = computed(() => (rootId.value ? bookmarks.childSubdirs(rootId.value) : []))
-/** 有子项的目录 id（一键折叠时需置为折叠态） */
+/** 有子项的目录 id（一键展开的目标集合；折叠按钮恒可用） */
 const collapsibleDirIds = computed(() =>
   bookmarks.directoryIds.filter(
     (id) => bookmarks.childSubdirs(id).length + bookmarks.childBookmarks(id).length > 0,
   ),
 )
-/** 是否存在已折叠目录（决定「全部展开」按钮可用性） */
-const hasCollapsedDir = computed(() => sidebar.collapsedDirIds.length > 0)
+/** 是否存在收起的目录（决定「全部展开」按钮可用性） */
+const hasCollapsedDir = computed(() =>
+  collapsibleDirIds.value.some((id) => !sidebar.expandedDirIds.includes(id)),
+)
 
 function collapseAllDirs() {
-  sidebar.collapseAll(collapsibleDirIds.value)
+  sidebar.collapseAll()
+}
+
+function expandAllDirs() {
+  sidebar.expandAll(collapsibleDirIds.value)
 }
 
 /** 分隔条拖拽调宽 */
@@ -96,9 +102,9 @@ const dropLineTop = computed(() => {
       <div class="sidebar-head">
         <span class="sidebar-title">书签树</span>
         <div class="sidebar-tools">
-          <button type="button" class="sidebar-tool-btn" title="全部折叠" :disabled="!collapsibleDirIds.length" @click="collapseAllDirs">{{ ICONS.CHEVRON_RIGHT }}</button>
-          <button type="button" class="sidebar-tool-btn" title="全部展开" :disabled="!hasCollapsedDir" @click="sidebar.expandAll">{{ ICONS.CHEVRON_DOWN }}</button>
-          <button type="button" class="collapse-btn" title="折叠侧边栏" @click="sidebar.toggleCollapse">{{ ICONS.SIDEBAR_HIDE }}</button>
+          <button type="button" class="sidebar-tool-btn" title="全部折叠" :disabled="!collapsibleDirIds.length" @click="collapseAllDirs"><FontAwesomeIcon :icon="ICONS.COLLAPSE_ALL" /></button>
+          <button type="button" class="sidebar-tool-btn" title="全部展开" :disabled="!hasCollapsedDir" @click="expandAllDirs"><FontAwesomeIcon :icon="ICONS.EXPAND_ALL" /></button>
+          <button type="button" class="collapse-btn" title="折叠侧边栏" @click="sidebar.toggleCollapse"><FontAwesomeIcon :icon="ICONS.SIDEBAR_HIDE" /></button>
         </div>
       </div>
       <div class="sidebar-body">
@@ -108,7 +114,7 @@ const dropLineTop = computed(() => {
     </template>
 
     <!-- 折叠态：仅一个展开按钮 -->
-    <button v-else type="button" class="expand-btn" title="展开侧边栏" @click="sidebar.toggleCollapse">{{ ICONS.SIDEBAR_SHOW }}</button>
+    <button v-else type="button" class="expand-btn" title="展开侧边栏" @click="sidebar.toggleCollapse"><FontAwesomeIcon :icon="ICONS.SIDEBAR_SHOW" /></button>
 
     <!-- 分隔条（折叠态不显示） -->
     <div

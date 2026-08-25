@@ -17,11 +17,17 @@ export interface Viewport {
   ty: number
 }
 
-/** 侧边栏状态：宽度 + 是否折叠 + 折叠的目录 id 列表 */
+/**
+ * 侧边栏状态：宽度 + 是否折叠 + 展开的目录 id 列表（显式展开集合，
+ * 未列出的目录默认收起）。collapsedDirIds 为旧版「折叠集合」字段，
+ * 仅在 load 迁移时读取，不再写入。
+ */
 export interface SidebarState {
   width: number
   collapsed: boolean
-  collapsedDirIds: string[]
+  expandedDirIds: string[]
+  /** @deprecated 旧版折叠集合（默认全展开语义）；迁移后不再使用 */
+  collapsedDirIds?: string[]
 }
 
 export interface StorageApi {
