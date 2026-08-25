@@ -1,0 +1,56 @@
+<script setup lang="ts">
+/**
+ * 画布页入口（A2）。
+ * 装配数据：加载书签树 -> 加载位置 -> 与存活目录对齐 -> 挂事件监听。
+ */
+import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { useBookmarksStore } from '../../src/stores/bookmarks'
+import { usePositionsStore } from '../../src/stores/positions'
+import { useViewportStore } from '../../src/stores/viewport'
+import { useThemeStore } from '../../src/stores/theme'
+import { useSettingsStore } from '../../src/stores/settings'
+import { useSidebarStore } from '../../src/stores/sidebar'
+import CanvasStage from './components/CanvasStage.vue'
+
+const bookmarks = useBookmarksStore()
+const positions = usePositionsStore()
+const viewport = useViewportStore()
+const theme = useThemeStore()
+const settings = useSettingsStore()
+const sidebar = useSidebarStore()
+
+const ready = ref(false)
+let detach: (() => void) | null = null
+
+onMounted(async () => {
+  await Promise.all([positions.load(), viewport.load(), theme.init(), settings.load(), sidebar.load()])
+  await bookmarks.load()
+  // 目录集合变化（含首次）时重算位置：新目录补槽、已删除清理（F2）
+  watch(
+    () => bookmarks.directoryIds.join(','),
+    () => positions.syncToLiveDirs(),
+    { immediate: true },
+  )
+  // 画布打开期间实时同步（F4）
+  detach = bookmarks.attachListeners()
+  ready.value = true
+})
+
+onBeforeUnmount(() => {
+  detach?.()
+})
+</script>
+
+<template>
+  <div class="canvas-root">
+    <CanvasStage v-if="ready && !bookmarks.apiUnavailable" />
+
+    <!-- G4：书签 API 不可用的空状态 -->
+    <div v-else-if="ready && bookmarks.apiUnavailable" class="empty">
+      <p>书签 API 不可用，请检查扩展是否已授予「bookmarks」权限。</p>
+    </div>
+    <div v-else class="empty">
+      <p>加载中…</p>
+    </div>
+  </div>
+</template>

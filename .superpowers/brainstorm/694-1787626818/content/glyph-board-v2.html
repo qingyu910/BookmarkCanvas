@@ -1,0 +1,192 @@
+<h2>单色符号图标 · 推荐与备选合并视图</h2>
+<p class="subtitle">
+  每个槽位一行：带「推荐」角标的是默认选择，其余为备选。<b>不点 = 采用推荐；点某个备选 = 该槽位改用它</b>（每行单选，可反悔再点）。
+  如有字符显示成方框 □ 请在终端告知。
+</p>
+
+<div class="section">
+  <h3>整体对比：控件栏 + 表头按钮</h3>
+  <div class="split">
+    <div class="mockup">
+      <div class="mockup-header">现状（彩色 emoji 混杂）</div>
+      <div class="mockup-body" style="padding:16px">
+        <div style="display:flex;gap:6px;align-items:center;font-size:15px;background:#f5f6f8;border-radius:8px;padding:8px 10px;width:max-content;color:#1d1d1f">
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">＋</span>
+          <span style="color:#888">100%</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">－</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">⌂</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">⛶</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">▦</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">🎲</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">🔕</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">☾</span>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;background:#eef1f5;border-radius:6px;padding:6px 10px;width:max-content;font-size:13px;color:#333">
+          <b>工作资料</b> <span>⚡</span> <span>✏️</span> <span>🗑</span>
+        </div>
+      </div>
+    </div>
+    <div class="mockup">
+      <div class="mockup-header">推荐（统一单色）</div>
+      <div class="mockup-body" style="padding:16px">
+        <div style="display:flex;gap:6px;align-items:center;font-size:15px;background:#f5f6f8;border-radius:8px;padding:8px 10px;width:max-content;color:#1d1d1f">
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">＋</span>
+          <span style="color:#888">100%</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">－</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">⌂</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">⛶</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">▦</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">⇆</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">⊖</span>
+          <span style="border:1px solid #ccc;border-radius:4px;padding:2px 8px">☾</span>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;background:#eef1f5;border-radius:6px;padding:6px 10px;width:max-content;font-size:13px;color:#333">
+          <b>工作资料</b> <span>ϟ</span> <span>✎</span> <span>⊗</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>A · 画布控件</h3>
+  <p style="font-size:13px;color:#86868b;margin-bottom:10px">放大 ＋ / 缩小 －：现状已素净，保持不变</p>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+    <div style="width:130px;font-size:14px;flex-shrink:0">复位</div>
+    <div class="options" style="flex-direction:row;gap:.5rem;flex-wrap:wrap">
+      <div class="option" data-choice="reset:⌂" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">⌂</span><div class="content"><h3 style="font-size:.8rem;margin:0">推荐 · 房子=回到首页</h3></div></div>
+      <div class="option" data-choice="reset:↺" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">↺</span><div class="content"><h3 style="font-size:.8rem;margin:0">↺ 回到起点</h3></div></div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+    <div style="width:130px;font-size:14px;flex-shrink:0">适应内容</div>
+    <div class="options" style="flex-direction:row;gap:.5rem;flex-wrap:wrap">
+      <div class="option" data-choice="fit:⛶" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">⛶</span><div class="content"><h3 style="font-size:.8rem;margin:0">推荐 · 四角框</h3></div></div>
+      <div class="option" data-choice="fit:◱" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">◱</span><div class="content"><h3 style="font-size:.8rem;margin:0">◱</h3></div></div>
+      <div class="option" data-choice="fit:⤢" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">⤢</span><div class="content"><h3 style="font-size:.8rem;margin:0">⤢ 对角展开</h3></div></div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+    <div style="width:130px;font-size:14px;flex-shrink:0">重新布局</div>
+    <div class="options" style="flex-direction:row;gap:.5rem;flex-wrap:wrap">
+      <div class="option" data-choice="relayout:▦" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">▦</span><div class="content"><h3 style="font-size:.8rem;margin:0">推荐 · 网格</h3></div></div>
+      <div class="option" data-choice="relayout:⊞" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">⊞</span><div class="content"><h3 style="font-size:.8rem;margin:0">⊞ 九宫格</h3></div></div>
+      <div class="option" data-choice="relayout:⠿" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">⠿</span><div class="content"><h3 style="font-size:.8rem;margin:0">⠿ 盲文块</h3></div></div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+    <div style="width:130px;font-size:14px;flex-shrink:0">随机打乱（现 🎲）</div>
+    <div class="options" style="flex-direction:row;gap:.5rem;flex-wrap:wrap">
+      <div class="option" data-choice="shuffle:⇆" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">⇆</span><div class="content"><h3 style="font-size:.8rem;margin:0">推荐 · 交换=打乱</h3></div></div>
+      <div class="option" data-choice="shuffle:⤨" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">⤨</span><div class="content"><h3 style="font-size:.8rem;margin:0">⤨ 乱序箭头</h3></div></div>
+      <div class="option" data-choice="shuffle:♻" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">♻</span><div class="content"><h3 style="font-size:.8rem;margin:0">♻（注意可能彩色）</h3></div></div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+    <div style="width:130px;font-size:14px;flex-shrink:0">删除确认开关（现 🔔/🔕）</div>
+    <div class="options" style="flex-direction:row;gap:.5rem;flex-wrap:wrap">
+      <div class="option" data-choice="confirm:⊖⊙" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">⊖ / ⊙</span><div class="content"><h3 style="font-size:.8rem;margin:0">推荐 · 免确认/需确认</h3></div></div>
+      <div class="option" data-choice="confirm:⊘⊙" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">⊘ / ⊙</span><div class="content"><h3 style="font-size:.8rem;margin:0">⊘ / ⊙ 禁止/开启</h3></div></div>
+      <div class="option" data-choice="confirm:text" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:13px;line-height:1;border:1px solid #aaa;border-radius:4px;padding:2px 6px">确认</span><div class="content"><h3 style="font-size:.8rem;margin:0">文字按钮（最直白）</h3></div></div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+    <div style="width:130px;font-size:14px;flex-shrink:0">主题切换（现 ☀/☾）</div>
+    <div class="options" style="flex-direction:row;gap:.5rem;flex-wrap:wrap">
+      <div class="option" data-choice="theme:☀︎☾" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">☀︎ / ☾</span><div class="content"><h3 style="font-size:.8rem;margin:0">推荐 · ☀加VS15强制单色</h3></div></div>
+      <div class="option" data-choice="theme:◐" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">◐</span><div class="content"><h3 style="font-size:.8rem;margin:0">◐ 半明半暗（单按钮）</h3></div></div>
+      <div class="option" data-choice="theme:○●" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">○ / ●</span><div class="content"><h3 style="font-size:.8rem;margin:0">○ / ● 空心/实心</h3></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>B · 目录表头按钮</h3>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+    <div style="width:130px;font-size:14px;flex-shrink:0">批量检测（现 ⚡）</div>
+    <div class="options" style="flex-direction:row;gap:.5rem;flex-wrap:wrap">
+      <div class="option" data-choice="batch:ϟ" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">ϟ</span><div class="content"><h3 style="font-size:.8rem;margin:0">推荐 · 闪电形符号</h3></div></div>
+      <div class="option" data-choice="batch:⚡︎" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">⚡︎</span><div class="content"><h3 style="font-size:.8rem;margin:0">⚡︎ 强制单色闪电</h3></div></div>
+      <div class="option" data-choice="batch:↯" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">↯</span><div class="content"><h3 style="font-size:.8rem;margin:0">↯ 折线箭头</h3></div></div>
+      <div class="option" data-choice="batch:◎" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">◎</span><div class="content"><h3 style="font-size:.8rem;margin:0">◎ 逐个瞄准</h3></div></div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+    <div style="width:130px;font-size:14px;flex-shrink:0">重命名目录 / 编辑书签（现 ✏️）</div>
+    <div class="options" style="flex-direction:row;gap:.5rem;flex-wrap:wrap">
+      <div class="option" data-choice="edit:✎" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">✎</span><div class="content"><h3 style="font-size:.8rem;margin:0">推荐 · 单色铅笔</h3></div></div>
+      <div class="option" data-choice="edit:✏︎" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">✏︎</span><div class="content"><h3 style="font-size:.8rem;margin:0">✏︎ 强制单色</h3></div></div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+    <div style="width:130px;font-size:14px;flex-shrink:0">删除目录 / 删除书签（现 🗑）</div>
+    <div class="options" style="flex-direction:row;gap:.5rem;flex-wrap:wrap">
+      <div class="option" data-choice="delete:⊗" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">⊗</span><div class="content"><h3 style="font-size:.8rem;margin:0">推荐 · 圈叉=销毁</h3></div></div>
+      <div class="option" data-choice="delete:✕" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">✕</span><div class="content"><h3 style="font-size:.8rem;margin:0">✕ 简洁叉</h3></div></div>
+      <div class="option" data-choice="delete:⊖" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">⊖</span><div class="content"><h3 style="font-size:.8rem;margin:0">⊖ 圈减=移除</h3></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>C · 连通性状态图标</h3>
+  <p style="font-size:13px;color:#86868b;margin-bottom:10px">
+    保持不变的：检测中 ⟳（CSS 旋转）、不可达 ✕、重定向 ↪、域名迁移 ⇄
+  </p>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+    <div style="width:130px;font-size:14px;flex-shrink:0">未检测（现 ?）</div>
+    <div class="options" style="flex-direction:row;gap:.5rem;flex-wrap:wrap">
+      <div class="option" data-choice="pending:◌" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">◌</span><div class="content"><h3 style="font-size:.8rem;margin:0">推荐 · 虚线圆=待办</h3></div></div>
+      <div class="option" data-choice="pending:?" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">?</span><div class="content"><h3 style="font-size:.8rem;margin:0">? 保持问号</h3></div></div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+    <div style="width:130px;font-size:14px;flex-shrink:0">可达（现 ●）</div>
+    <div class="options" style="flex-direction:row;gap:.5rem;flex-wrap:wrap">
+      <div class="option" data-choice="reachable:●" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1;color:#2ea44f">●</span><div class="content"><h3 style="font-size:.8rem;margin:0">推荐 · 实心圆（配绿色）</h3></div></div>
+      <div class="option" data-choice="reachable:✓" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1;color:#2ea44f">✓</span><div class="content"><h3 style="font-size:.8rem;margin:0">✓ 对勾</h3></div></div>
+      <div class="option" data-choice="reachable:◉" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1;color:#2ea44f">◉</span><div class="content"><h3 style="font-size:.8rem;margin:0">◉ 鱼眼圆</h3></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>D · 其他</h3>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+    <div style="width:130px;font-size:14px;flex-shrink:0">子目录（现 📁）</div>
+    <div class="options" style="flex-direction:row;gap:.5rem;flex-wrap:wrap">
+      <div class="option" data-choice="folder:🗀" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">🗀</span><div class="content"><h3 style="font-size:.8rem;margin:0">推荐 · 单色文件夹（若方框则不可用）</h3></div></div>
+      <div class="option" data-choice="folder:📁" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">📁</span><div class="content"><h3 style="font-size:.8rem;margin:0">📁 保留彩色</h3></div></div>
+      <div class="option" data-choice="folder:▤" onclick="toggleSelect(this)" style="padding:.45rem .9rem;gap:.6rem;align-items:center"><span style="font-size:22px;line-height:1">▤</span><div class="content"><h3 style="font-size:.8rem;margin:0">▤ 横线格</h3></div></div>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
+    <div style="width:130px;font-size:14px;flex-shrink:0">保存 / 取消编辑</div>
+    <div style="font-size:14px;color:#86868b">✓ / ✕ 现状已素净，保持不变</div>
+  </div>
+</div>
+
+<div class="section">
+  <h3>主题跟随验证（颜色继承 currentColor）</h3>
+  <div style="display:flex;gap:12px">
+    <div style="background:#ffffff;color:#2c3e50;border:1px solid #ddd;border-radius:8px;padding:14px 18px;font-size:18px">
+      ⊖ ⊙ ϟ ✎ ⊗ ⇆ ◌ ⟳ ● ✕ ↪ ⇄ 🗀 ⌂ ⛶ ▦ ＋ － ☀︎ ☾
+    </div>
+    <div style="background:#1e2430;color:#cfd8e3;border-radius:8px;padding:14px 18px;font-size:18px">
+      ⊖ ⊙ ϟ ✎ ⊗ ⇆ ◌ ⟳ ● ✕ ↪ ⇄ 🗀 ⌂ ⛶ ▦ ＋ － ☀︎ ☾
+    </div>
+  </div>
+</div>

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist.*
+.vitest/
+test-results/
+playwright-report/
+*.local
+
+# extension.js local session state
+.extension-js

@@ -1,0 +1,86 @@
+/**
+ * 表格位置持久化 store（F2/G3）。
+ */
+
+import { defineStore } from 'pinia'
+import { autoLayout, findFreeSlot, prunePositions, type PositionMap, type Point } from '../lib/layout'
+import { StorageKeys, chromeStorage, readJson, writeJson } from '../lib/storage'
+import { useBookmarksStore } from './bookmarks'
+
+const SAVE_DEBOUNCE_MS = 400
+
+export const usePositionsStore = defineStore('positions', {
+  state: () => ({
+    positions: {} as PositionMap,
+    loaded: false,
+    /** 写入失败后置 true：仅内存态（G3） */
+    memoryOnly: false,
+    _saveTimer: null as ReturnType<typeof setTimeout> | null,
+  }),
+
+  actions: {
+    async load() {
+      const saved = await readJson<PositionMap>(chromeStorage, StorageKeys.POSITIONS_KEY)
+      this.positions = saved && typeof saved === 'object' ? saved : {}
+      this.loaded = true
+    },
+
+    /**
+     * 与当前存活目录集合对齐（F2）：
+     * - 无任何存量（首次）-> 全量 DFS 自动布局
+     * - 新目录 -> findFreeSlot 就近补槽
+     * - 已删除目录 -> 清理条目
+     */
+    syncToLiveDirs() {
+      const bookmarks = useBookmarksStore()
+      const liveIds = new Set(bookmarks.directoryIds)
+      if (!liveIds.size) {
+        this.positions = {}
+        return
+      }
+
+      let next = prunePositions(this.positions, liveIds)
+      const hasAny = Object.keys(next).length > 0
+      if (!hasAny) {
+        next = autoLayout(
+          bookmarks.directoryIds.map((id) => {
+            const dir = bookmarks.directory(id)!
+            return { id: dir.id, parentId: dir.parentId }
+          }),
+          (dirId) => bookmarks.childSubdirs(dirId),
+        )
+      } else {
+        for (const id of liveIds) {
+          if (!next[id]) next[id] = findFreeSlot(next, liveIds)
+        }
+      }
+      this.positions = next
+      this.scheduleSave()
+    },
+
+    /** 拖表头移动整表（C1） */
+    moveTable(dirId: string, pos: Point) {
+      this.positions = { ...this.positions, [dirId]: pos }
+      this.scheduleSave()
+    },
+
+    /** 整体替换位置（重新布局 / 随机打乱） */
+    replaceAll(next: PositionMap) {
+      this.positions = next
+      this.scheduleSave()
+    },
+
+    scheduleSave() {
+      if (this._saveTimer) clearTimeout(this._saveTimer)
+      this._saveTimer = setTimeout(() => {
+        this._saveTimer = null
+        void this.save()
+      }, SAVE_DEBOUNCE_MS)
+    },
+
+    async save() {
+      const ok = await writeJson(chromeStorage, StorageKeys.POSITIONS_KEY, this.positions)
+      if (!ok) this.memoryOnly = true
+    },
+  },
+})

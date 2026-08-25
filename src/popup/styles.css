@@ -1,0 +1,51 @@
+/* popup 样式（原 App.vue scoped 样式外置）+ 双主题变量 */
+
+:root,
+[data-theme='light'] {
+  --popup-bg: #ffffff;
+  --text: #1f2933;
+  --text-dim: #52606d;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-disabled: #9aa5b1;
+}
+
+[data-theme='dark'] {
+  --popup-bg: #1e2126;
+  --text: #e6e9ec;
+  --text-dim: #aab2bd;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-disabled: #4b525b;
+}
+
+body {
+  background: var(--popup-bg);
+}
+
+.popup .title {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: var(--text);
+}
+.popup .count {
+  margin: 0 0 12px;
+  color: var(--text-dim);
+}
+.popup .open {
+  width: 100%;
+  padding: 8px 0;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+.popup .open:hover {
+  background: var(--accent-hover);
+}
+.popup .open:disabled {
+  background: var(--accent-disabled);
+  cursor: not-allowed;
+}

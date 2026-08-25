@@ -1,0 +1,116 @@
+<script setup lang="ts">
+/**
+ * 左侧书签树侧边栏（A 域扩展）。
+ * - 可折叠（收成窄条）、可拖分隔条调宽（fb_sidebar 持久化）
+ * - 完整书签树：目录可展开/折叠、书签为叶子
+ * - 单击定位、双击编辑、删除、拖拽移动（见 SidebarTreeNode）
+ * 拖拽事件在此挂窗口监听（与画布拖拽独立），命中检测走 useSidebarDrag。
+ */
+import { computed, onBeforeUnmount, onMounted, provide } from 'vue'
+import { useBookmarksStore } from '../../../src/stores/bookmarks'
+import { useSidebarStore } from '../../../src/stores/sidebar'
+import { useSidebarDrag } from '../composables/useSidebarDrag'
+import { ICONS } from '../../../src/lib/icons'
+import SidebarTreeNode from './SidebarTreeNode.vue'
+
+const emit = defineEmits<{
+  locate: [dirId: string]
+  locateBookmark: [bookmarkId: string]
+}>()
+
+const bookmarks = useBookmarksStore()
+const sidebar = useSidebarStore()
+const drag = useSidebarDrag()
+
+provide('fb-sidebar-ctx', {
+  locateDir: (dirId: string) => emit('locate', dirId),
+  locateBookmark: (id: string) => emit('locateBookmark', id),
+  drag,
+})
+
+const rootId = computed(() => bookmarks.rootId)
+/** 顶层目录（跳过空名的根容器，直接渲染书签栏/其他书签等） */
+const topDirIds = computed(() => (rootId.value ? bookmarks.childSubdirs(rootId.value) : []))
+
+/** 分隔条拖拽调宽 */
+let resizing: { startX: number; startW: number } | null = null
+function onSplitterDown(e: PointerEvent) {
+  if (e.button !== 0) return
+  e.preventDefault()
+  resizing = { startX: e.clientX, startW: sidebar.width }
+  ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+}
+function onSplitterMove(e: PointerEvent) {
+  if (!resizing) return
+  sidebar.setWidth(resizing.startW + (e.clientX - resizing.startX))
+}
+function onSplitterUp(e: PointerEvent) {
+  if (!resizing) return
+  resizing = null
+  try {
+    ;(e.target as HTMLElement).releasePointerCapture(e.pointerId)
+  } catch {
+    /* pointer 已释放 */
+  }
+}
+
+// 拖拽窗口级监听（与画布拖拽同模式）
+onMounted(() => {
+  window.addEventListener('pointermove', drag.onPointerMove)
+  window.addEventListener('pointerup', drag.onPointerUp)
+  window.addEventListener('pointercancel', drag.onPointerCancel)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('pointermove', drag.onPointerMove)
+  window.removeEventListener('pointerup', drag.onPointerUp)
+  window.removeEventListener('pointercancel', drag.onPointerCancel)
+})
+
+const dndActive = drag.active
+const ghost = drag.ghost
+const dropTarget = drag.dropTarget
+/** 插入线 y（屏幕坐标），模板里用 */
+const dropLineTop = computed(() => {
+  const t = dropTarget.value
+  return t && t.kind === 'slot' ? t.lineY : null
+})
+</script>
+
+<template>
+  <aside class="sidebar" :class="{ collapsed: sidebar.collapsed, 'dnd-active': dndActive }" :style="{ width: sidebar.collapsed ? undefined : `${sidebar.width}px` }">
+    <template v-if="!sidebar.collapsed">
+      <div class="sidebar-head">
+        <span class="sidebar-title">书签树</span>
+        <button type="button" class="collapse-btn" title="折叠侧边栏" @click="sidebar.toggleCollapse">{{ ICONS.SIDEBAR_HIDE }}</button>
+      </div>
+      <div class="sidebar-body">
+        <SidebarTreeNode v-for="id in topDirIds" :key="id" :dir-id="id" :depth="0" />
+        <p v-if="!topDirIds.length" class="sidebar-empty">无书签数据</p>
+      </div>
+    </template>
+
+    <!-- 折叠态：仅一个展开按钮 -->
+    <button v-else type="button" class="expand-btn" title="展开侧边栏" @click="sidebar.toggleCollapse">{{ ICONS.SIDEBAR_SHOW }}</button>
+
+    <!-- 分隔条（折叠态不显示） -->
+    <div
+      v-if="!sidebar.collapsed"
+      class="splitter"
+      @pointerdown="onSplitterDown"
+      @pointermove="onSplitterMove"
+      @pointerup="onSplitterUp"
+    />
+
+    <!-- 拖拽幽灵（屏幕坐标，复用画布幽灵样式族） -->
+    <div v-if="ghost" class="sidebar-ghost" :style="{ left: `${ghost.x + 12}px`, top: `${ghost.y + 12}px` }">
+      {{ ghost.text }}
+    </div>
+
+    <!-- 插入线（fixed，覆盖在树上） -->
+    <div
+      v-if="dropLineTop != null"
+      class="sidebar-drop-line"
+      :style="{ top: `${dropLineTop}px`, left: '8px', width: `${Math.max(0, sidebar.width - 16)}px` }"
+    />
+  </aside>
+</template>

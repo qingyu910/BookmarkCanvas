@@ -1,0 +1,207 @@
+<script setup lang="ts">
+/**
+ * 画布舞台（A2/A6）：全屏根元素 + 单一 transform 容器承载所有目录表。
+ * 平移缩放事件与拖拽事件在此汇合。
+ */
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useCanvasTransform } from '../composables/useCanvasTransform'
+import { useDragAndDrop } from '../composables/useDragAndDrop'
+import { useBookmarksStore } from '../../../src/stores/bookmarks'
+import { usePositionsStore } from '../../../src/stores/positions'
+import { useViewportStore } from '../../../src/stores/viewport'
+import { useThemeStore } from '../../../src/stores/theme'
+import { useSettingsStore } from '../../../src/stores/settings'
+import { useSidebarStore } from '../../../src/stores/sidebar'
+import { TABLE_WIDTH, TABLE_HEIGHT, columnLayout, randomLayout } from '../../../src/lib/layout'
+import DirectoryTable from './DirectoryTable.vue'
+import CanvasControls from './CanvasControls.vue'
+import ToastHost from './ToastHost.vue'
+import Sidebar from './Sidebar.vue'
+
+const bookmarks = useBookmarksStore()
+const positions = usePositionsStore()
+const viewport = useViewportStore()
+const theme = useThemeStore()
+const settings = useSettingsStore()
+const sidebar = useSidebarStore()
+
+const rootEl = ref<HTMLElement | null>(null)
+const transform = useCanvasTransform(() => rootEl.value)
+const dnd = useDragAndDrop({ toContent: transform.toContent })
+
+// 嵌套在普通对象里的 ref 不会被模板自动解包，必须解构到 setup 顶层
+const panning = transform.panning
+const dndActive = dnd.active
+const dndGhost = dnd.ghost
+const dndDropTarget = dnd.dropTarget
+const dndDragging = dnd.dragging
+
+/** 拖拽视觉反馈：正在拖的书签行（淡化）与正在拖的表（抬升） */
+const draggingBookmarkId = computed(
+  () => (dndDragging.value?.kind === 'row' ? dndDragging.value.bookmarkId : null),
+)
+const draggingTableId = computed(
+  () => (dndDragging.value?.kind === 'table' ? dndDragging.value.dirId : null),
+)
+
+/** 窗口级 move/up：拖拽超出根元素或越过表格时仍能收到事件 */
+onMounted(() => {
+  window.addEventListener('pointermove', dnd.onPointerMove)
+  window.addEventListener('pointerup', dnd.onPointerUp)
+  window.addEventListener('pointercancel', dnd.onPointerCancel)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('pointermove', dnd.onPointerMove)
+  window.removeEventListener('pointerup', dnd.onPointerUp)
+  window.removeEventListener('pointercancel', dnd.onPointerCancel)
+  if (highlightTimer) clearTimeout(highlightTimer)
+})
+
+const containerStyle = computed(() => ({
+  transform: `translate(${transform.state.tx}px, ${transform.state.ty}px) scale(${transform.state.scale})`,
+}))
+
+const tableEntries = computed(() =>
+  bookmarks.directoryIds
+    .map((id) => ({ id, pos: positions.positions[id] }))
+    .filter((t): t is { id: string; pos: { x: number; y: number } } => t.pos != null),
+)
+
+/** B5：点击子目录行 -> 平移画布到该表（视口居中） */
+function navigateToSubdir(dirId: string) {
+  const pos = positions.positions[dirId]
+  if (!pos) return
+  transform.centerOn(pos.x, pos.y, TABLE_WIDTH, 200)
+}
+
+/** 控件动作与 transform 本地 state 双向同步（viewport store 负责持久化） */
+function resetView() {
+  viewport.reset()
+  transform.state.scale = viewport.scale
+  transform.state.tx = viewport.tx
+  transform.state.ty = viewport.ty
+}
+
+function fitContent() {
+  const el = rootEl.value
+  if (!el) return
+  viewport.fitToContent(el.clientWidth, el.clientHeight)
+  transform.state.scale = viewport.scale
+  transform.state.tx = viewport.tx
+  transform.state.ty = viewport.ty
+}
+
+/** 从 DOM 实测某张表的真实高度（offsetHeight 不受画布 scale 影响） */
+function tableHeightOf(dirId: string): number {
+  const el = document.querySelector<HTMLElement>(`.fb-table[data-dir-id="${dirId}"]`)
+  return el?.offsetHeight ?? TABLE_HEIGHT
+}
+
+/** 重新布局：DFS 序按真实表高竖向装箱铺满视口，随后适应内容展示 */
+function relayout() {
+  const el = rootEl.value
+  if (!el) return
+  const dirInfos = bookmarks.directoryIds.map((id) => {
+    const dir = bookmarks.directory(id)!
+    return { id: dir.id, parentId: dir.parentId }
+  })
+  const heights: Record<string, number> = {}
+  for (const d of dirInfos) heights[d.id] = tableHeightOf(d.id)
+  const next = columnLayout(dirInfos, (dirId) => bookmarks.childSubdirs(dirId), el.clientWidth, el.clientHeight, heights)
+  positions.replaceAll(next)
+  fitContent()
+}
+
+/** 随机打乱：所有表随机落位后适应内容，保证结果可见（不碰书签数据，仅画布位置） */
+function shuffle() {
+  const el = rootEl.value
+  if (!el) return
+  positions.replaceAll(randomLayout(bookmarks.directoryIds, el.clientWidth, el.clientHeight))
+  fitContent()
+}
+
+// ---- 侧边栏定位 + 高亮 ----
+
+/** 侧边栏单击目录：平移画布使该表居中 */
+function onLocateDir(dirId: string) {
+  const pos = positions.positions[dirId]
+  if (pos) transform.centerOn(pos.x, pos.y, TABLE_WIDTH, TABLE_HEIGHT)
+}
+
+/** 展开从根到 dirId 的祖先链（定位前调用，确保目标表在树中可见） */
+function expandAncestors(dirId: string) {
+  let cur: string | null = dirId
+  while (cur) {
+    sidebar.ensureExpanded(cur)
+    const d = bookmarks.directory(cur)
+    cur = d?.parentId ?? null
+  }
+}
+
+const highlightBookmarkId = ref<string | null>(null)
+let highlightTimer: ReturnType<typeof setTimeout> | null = null
+
+/** 侧边栏单击书签：定位到父目录表 + 闪烁高亮该行 */
+function onLocateBookmark(id: string) {
+  const it = bookmarks.bookmark(id)
+  if (!it) return
+  expandAncestors(it.parentId)
+  const pos = positions.positions[it.parentId]
+  if (pos) transform.centerOn(pos.x, pos.y, TABLE_WIDTH, TABLE_HEIGHT)
+  highlightBookmarkId.value = id
+  if (highlightTimer) clearTimeout(highlightTimer)
+  highlightTimer = setTimeout(() => {
+    highlightBookmarkId.value = null
+    highlightTimer = null
+  }, 1800)
+}
+</script>
+
+<template>
+  <div class="stage-wrap">
+    <Sidebar @locate="onLocateDir" @locate-bookmark="onLocateBookmark" />
+
+    <div ref="rootEl" class="stage" :class="{ panning }">
+      <div class="world" :style="containerStyle">
+        <DirectoryTable
+          v-for="t in tableEntries"
+          :key="t.id"
+          :dir-id="t.id"
+          :x="t.pos.x"
+          :y="t.pos.y"
+          :dragging="dndActive"
+          :drop-highlight="dndDropTarget?.tableId === t.id"
+          :drop-line="dndDropTarget?.tableId === t.id ? dndDropTarget : null"
+          :dragging-bookmark-id="draggingBookmarkId"
+          :highlight-bookmark-id="highlightBookmarkId"
+          :table-dragging="draggingTableId === t.id"
+          @header-pointerdown="(e: PointerEvent) => dnd.onHeaderPointerDown(e, t.id)"
+          @row-pointerdown="(e: PointerEvent, bookmarkId: string) => dnd.onRowPointerDown(e, bookmarkId)"
+          @navigate="navigateToSubdir"
+        />
+      </div>
+
+      <CanvasControls
+        :scale="transform.state.scale"
+        :theme="theme.theme"
+        :skip-delete-confirm="settings.skipDeleteConfirm"
+        @zoom-in="() => transform.zoomStep(1.2)"
+        @zoom-out="() => transform.zoomStep(1 / 1.2)"
+        @reset="resetView"
+        @fit="fitContent"
+        @toggle-theme="theme.toggle"
+        @relayout="relayout"
+        @shuffle="shuffle"
+        @toggle-delete-confirm="settings.toggleDeleteConfirm"
+      />
+
+      <!-- 拖拽幽灵（C2）：行样式的拖拽副本，跟随光标（屏幕坐标） -->
+      <div v-if="dndGhost" class="ghost" :style="{ left: `${dndGhost.x + 12}px`, top: `${dndGhost.y + 12}px` }">
+        <div class="ghost-title">{{ dndGhost.text }}</div>
+        <div class="ghost-url">{{ dndGhost.url }}</div>
+      </div>
+
+      <ToastHost />
+    </div>
+  </div>
+</template>

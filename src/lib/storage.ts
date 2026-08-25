@@ -1,0 +1,88 @@
+/**
+ * local storage 读写封装（F2/F3/G3）。
+ * 任何异常（配额超限、storage 不可用）都降级为内存态并 console.warn，不抛出。
+ */
+
+const POSITIONS_KEY = 'fb_positions'
+const VIEWPORT_KEY = 'fb_viewport'
+const THEME_KEY = 'fb_theme'
+const SKIP_DELETE_CONFIRM_KEY = 'fb_skip_delete_confirm'
+const SIDEBAR_KEY = 'fb_sidebar'
+
+export type Theme = 'light' | 'dark'
+
+export interface Viewport {
+  scale: number
+  tx: number
+  ty: number
+}
+
+/** 侧边栏状态：宽度 + 是否折叠 + 折叠的目录 id 列表 */
+export interface SidebarState {
+  width: number
+  collapsed: boolean
+  collapsedDirIds: string[]
+}
+
+export interface StorageApi {
+  get(key: string): Promise<unknown>
+  set(key: string, value: unknown): Promise<void>
+}
+
+/** chrome.storage.local 适配器 */
+export const chromeStorage: StorageApi = {
+  async get(key: string): Promise<unknown> {
+    return new Promise((resolve) => {
+      chrome.storage.local.get(key, (result) => {
+        const err = chrome.runtime.lastError
+        if (err) {
+          console.warn(`[FastBookmark] storage.get(${key}) 失败:`, err.message)
+          resolve(null)
+          return
+        }
+        resolve((result as Record<string, unknown>)[key] ?? null)
+      })
+    })
+  },
+  async set(key: string, value: unknown): Promise<void> {
+    return new Promise((resolve) => {
+      chrome.storage.local.set({ [key]: value }, () => {
+        const err = chrome.runtime.lastError
+        if (err) {
+          console.warn(`[FastBookmark] storage.set(${key}) 失败:`, err.message)
+        }
+        resolve()
+      })
+    })
+  },
+}
+
+/** 写失败时降级到内存（G3）：以调用方持有的 fallback 为准 */
+export async function readJson<T>(storage: StorageApi, key: string): Promise<T | null> {
+  try {
+    const raw = await storage.get(key)
+    if (raw == null) return null
+    return raw as T
+  } catch (e) {
+    console.warn(`[FastBookmark] 读取 ${key} 失败，降级内存态:`, e)
+    return null
+  }
+}
+
+export async function writeJson(storage: StorageApi, key: string, value: unknown): Promise<boolean> {
+  try {
+    await storage.set(key, value)
+    return true
+  } catch (e) {
+    console.warn(`[FastBookmark] 写入 ${key} 失败，降级内存态:`, e)
+    return false
+  }
+}
+
+export const StorageKeys = {
+  POSITIONS_KEY,
+  VIEWPORT_KEY,
+  THEME_KEY,
+  SKIP_DELETE_CONFIRM_KEY,
+  SIDEBAR_KEY,
+} as const

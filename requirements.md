@@ -1,0 +1,70 @@
+# FastBookmark 需求列表(v1)
+
+> 整理自《2026-08-24 FastBookmark 设计规格》,按功能域分组,编号可作对照实现的 checklist。
+> 状态:已批准,实现进行中(截至 2026-08-24 已到任务 13/14)。
+
+## A. 入口与画布
+
+- **A1** popup 仅作入口:一个「打开书签画布」按钮(`chrome.tabs.create` 新标签页打开画布)+ 书签总数显示
+- **A2** 画布页全屏(`100vw×100vh`,overflow hidden),不在 popup 内渲染
+- **A3** 画布可缩放:Ctrl+滚轮缩放(触摸板捏合同效),以光标为锚点,范围 0.2x~3x;普通滚轮/触摸板双指滑动为平移
+- **A4** 画布可平移:拖拽空白区域
+- **A5** 右下角控件:放大 / 缩小 / 复位 / 适应内容
+- **A6** 实现:单个 transform 容器(`translate + scale`)承载所有表格,表格绝对定位
+
+## B. 目录表格
+
+- **B1** 每个书签目录 = 一张表格,所有目录(含子目录)平铺在画布上
+- **B2** 表只展示**直接子项**:书签行在前(真实顺序),子目录行在后
+- **B3** 表头 = 目录名 + 父路径,兼作整表拖拽手柄;表宽约 320px
+- **B4** 书签行:标题 + URL(限宽截断,悬浮显示完整链接)+ 连通性按钮 + 删除按钮
+- **B5** 子目录行:文件夹名 + 路径;**点击平移画布到该子目录表**(视口居中);不可拖拽、不展开内容
+
+## C. 拖拽(pointer 事件统一实现)
+
+- **C1** 拖表头 -> 移动整张表,写入 `fb_positions` 并持久化;表头不是落点目标
+- **C2** 拖行体 -> 移动书签,落点为任意表体(含本表重排);拖拽中高亮目标表 + 显示插入线
+- **C3** 松手后调真实 `chrome.bookmarks.move(id, {parentId, index})`,store 同步更新
+- **C4** 连通性按钮、删除按钮是点击目标,不触发拖拽
+- **C5** 冲突对账:乐观更新 store,`onMoved` 事件回包后以事件 payload 为准幂等对账
+
+## D. 连通性检测
+
+- **D1** 逐条按点击触发,不做后台批量探测
+- **D2** background 执行:`HEAD` fetch(~8s 超时)失败/非 2xx 回退 `GET`,redirect: follow
+- **D3** 判定:2xx/3xx -> 可达;4xx/5xx/超时/网络错 -> 不可达
+- **D4** 状态四态图标:pending(灰)/ checking(转圈)/ reachable(绿)/ unreachable(红)
+- **D5** 结果按 URL 会话内缓存(`Map`),不持久化,重开画布重新检测
+
+## E. 删除
+
+- **E1** 每行删除按钮,`confirm` 二次确认后调 `chrome.bookmarks.remove`
+- **E2** 仅支持删除书签节点(非文件夹);`onRemoved` 回包对账,幂等
+
+## F. 数据与持久化
+
+- **F1** 打开画布时 `chrome.bookmarks.getTree()` 拉全树,扁平成目录数组
+- **F2** 位置持久化 `fb_positions`(local storage):有存则用;无存首次自动布局(DFS 网格,父上子下);新目录就近/取下一空槽;已删除目录清理条目
+- **F3** 视口持久化 `fb_viewport`(scale/tx/ty)
+- **F4** 画布打开期间监听 `onCreated / onMoved / onRemoved` 实时同步
+
+## G. 错误处理
+
+- **G1** move/remove 失败:toast 提示 + 回滚乐观更新
+- **G2** 连通性失败/超时:标红,不阻塞其他操作
+- **G3** 位置存储读写失败:降级内存位置,console.warn
+- **G4** 书签 API 不可用(权限未授予):空状态 + 提示
+
+## H. 技术约束
+
+- extension.js 脚手架(devDep)+ Vue 3 + TypeScript + Pinia
+- 权限:`bookmarks`、`storage`、`host_permissions: <all_urls>`;打开画布用 `tabs.create`,不需要 `tabs` 权限
+
+## 测试(最低要求)
+
+- 单测(vitest):`layout.ts` / `storage.ts` / `connectivity.ts` 纯逻辑
+- e2e:至少 1 条烟囱(打开画布见到表格)
+
+## 非目标(v1 明确不做)
+
+视口虚拟化、后台批量探测、画布内新建、跨设备同步、子目录整夹拖拽、触屏优化

@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "FastBookmark",
+  "version": "1.2.0",
+  "description": "书签画布：所有目录平铺为表格，可拖拽整理、连通性检测",
+  "action": {
+    "default_popup": "src/popup/index.html",
+    "default_title": "FastBookmark"
+  },
+  "background": {
+    "service_worker": "src/background/index.ts",
+    "type": "module"
+  },
+  "permissions": ["bookmarks", "storage"],
+  "host_permissions": ["<all_urls>"]
+}

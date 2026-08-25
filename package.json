@@ -1,0 +1,26 @@
+{
+  "name": "fastbookmark",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "extension dev",
+    "build": "extension build",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "playwright test -c tests/e2e/playwright.config.ts"
+  },
+  "dependencies": {
+    "pinia": "^2.2.6",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "@types/chrome": "^0.0.287",
+    "extension": "^4.1.5",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8",
+    "vue-tsc": "^3.3.11"
+  }
+}
