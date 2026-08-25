@@ -48,7 +48,9 @@ export function useSidebarDrag() {
   const dragging = ref<SidebarDragSource | null>(null)
   const ghost = ref<SidebarGhost | null>(null)
   const dropTarget = ref<SidebarDropTarget | null>(null)
-  const active = computed(() => dragging.value !== null)
+  /** 外部（画布行拖拽）借用侧边栏命中区域与视觉反馈时置真，撑开落点槽 */
+  const externalActive = ref(false)
+  const active = computed(() => dragging.value !== null || externalActive.value)
 
   const press = reactive({
     source: null as SidebarDragSource | null,
@@ -79,23 +81,30 @@ export function useSidebarDrag() {
   }
 
   function onPointerUp() {
-    if (press.started && dragging.value && dropTarget.value) {
-      void commit(dragging.value, dropTarget.value)
+    if (press.started) {
+      // 自身发起拖拽：提交 + 清理拖拽态（含 dropTarget）
+      if (dragging.value && dropTarget.value) {
+        void commit(dragging.value, dropTarget.value)
+      }
+      markDragEnd()
+      dragging.value = null
+      ghost.value = null
+      dropTarget.value = null
     }
-    if (press.started) markDragEnd()
+    // 无论是否拖拽（含点击）都清 press，避免残留导致后续移动误触发拖拽；
+    // 画布行拖拽借用命中区时 dropTarget 由发起方管理，此处不清
     press.source = null
     press.started = false
-    dragging.value = null
-    ghost.value = null
-    dropTarget.value = null
   }
 
   function onPointerCancel() {
+    if (press.started) {
+      dragging.value = null
+      ghost.value = null
+      dropTarget.value = null
+    }
     press.source = null
     press.started = false
-    dragging.value = null
-    ghost.value = null
-    dropTarget.value = null
   }
 
   /** 命中检测：优先 slot（插入线），其次 dir（拖入目录）；做环检测 */
@@ -211,9 +220,14 @@ export function useSidebarDrag() {
     dragging,
     ghost,
     dropTarget,
+    externalActive,
+    hitTest,
+    commit,
     onLabelPointerDown,
     onPointerMove,
     onPointerUp,
     onPointerCancel,
   }
 }
+
+export type SidebarDrag = ReturnType<typeof useSidebarDrag>

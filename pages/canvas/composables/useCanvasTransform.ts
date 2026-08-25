@@ -11,6 +11,15 @@ import { useViewportStore } from '../../../src/stores/viewport'
 /** 缩放范围（A3）：0.2x ~ 3x */
 const MIN_SCALE = 0.2
 const MAX_SCALE = 3
+/** Ctrl+滚轮 / 触摸板捏合缩放系数（factor = exp(d * k)）：
+ *  鼠标滚轮 line 模式保持 0.001（原手感）；触摸板捏合为像素模式下的连续
+ *  小增量，0.001 下幅度过小，像素模式改用 0.01 放大约 10 倍。 */
+const WHEEL_ZOOM_K = 0.001
+const PINCH_ZOOM_K = 0.01
+/** 单次缩放事件倍率上下限：钳制大增量事件（捏合大帧 / 像素滚轮单档
+ *  deltaY≈100）一次跳过多；上限 ≈ 原鼠标单档 1.1x，故像素滚轮单档手感不变。 */
+const ZOOM_FACTOR_MAX = 1.1
+const ZOOM_FACTOR_MIN = 1 / ZOOM_FACTOR_MAX
 
 export function useCanvasTransform(rootEl: () => HTMLElement | null) {
   const viewport = useViewportStore()
@@ -21,22 +30,36 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
   const clampScale = (s: number): number =>
     Number.isFinite(s) ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, s)) : 1
 
+  /** stage 元素相对视口的原点（紧邻侧边栏右侧，rect.left ≠ 0）。
+   *  屏幕↔内容坐标换算必须扣除该原点，否则拖拽落点线、光标锚点缩放等
+   *  「绝对换算」会整体右移一个侧边栏宽度。 */
+  const stageOrigin = () => {
+    const rect = rootEl()?.getBoundingClientRect()
+    return rect ? { ox: rect.left, oy: rect.top } : { ox: 0, oy: 0 }
+  }
+
   /** 屏幕坐标 -> 内容坐标 */
-  const toContent = (clientX: number, clientY: number) => ({
-    x: (clientX - state.tx) / state.scale,
-    y: (clientY - state.ty) / state.scale,
-  })
+  const toContent = (clientX: number, clientY: number) => {
+    const { ox, oy } = stageOrigin()
+    return {
+      x: (clientX - ox - state.tx) / state.scale,
+      y: (clientY - oy - state.ty) / state.scale,
+    }
+  }
 
   /**
    * 光标锚点缩放（A3）：保持光标下的内容点缩放前后屏幕位置不变。
-   * 推导：content = (cursor - t)/s 不变 => t' = cursor - content * s'
+   * 推导（视口坐标）：content = (cursor - origin - t)/s；
+   *   缩放后 origin + content*s' + t' = cursor  =>  t' = cursor - origin - content*s'
    */
   function zoomAt(clientX: number, clientY: number, factor: number) {
+    const { ox, oy } = stageOrigin()
     const next = clampScale(state.scale * factor)
-    const content = toContent(clientX, clientY)
+    const cx = (clientX - ox - state.tx) / state.scale
+    const cy = (clientY - oy - state.ty) / state.scale
     state.scale = next
-    state.tx = clientX - content.x * next
-    state.ty = clientY - content.y * next
+    state.tx = clientX - ox - cx * next
+    state.ty = clientY - oy - cy * next
     persist()
   }
 
@@ -75,9 +98,15 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
     // 部分浏览器按「行」上报增量（deltaMode=1），先归一到像素
     const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1
     if (e.ctrlKey || e.metaKey) {
-      // Ctrl+滚轮缩放（触摸板捏合也带 ctrlKey）；按像素指数映射，
-      // 捏合的连续小增量同样平滑（鼠标单档 ±100 ≈ 1.1x，与原手感一致）
-      zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * unit * 0.001))
+      // Ctrl+滚轮缩放（触摸板捏合也带 ctrlKey）；以光标为锚点指数缩放。
+      // 捏合 = 像素模式（deltaMode=0）下的连续小增量，原统一系数 0.001 使
+      // 捏合累计幅度过小；现对像素模式用更大系数 PINCH_ZOOM_K 放大幅度，
+      // 并以单档倍率上限钳制：鼠标像素滚轮单档（deltaY≈100）仍 ≈1.1x 不变，
+      // 捏合小增量则不再被压低、累计明显增大。line 模式（部分鼠标）保留小系数。
+      const d = -e.deltaY * unit
+      const k = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_ZOOM_K : PINCH_ZOOM_K
+      const factor = Math.min(ZOOM_FACTOR_MAX, Math.max(ZOOM_FACTOR_MIN, Math.exp(d * k)))
+      zoomAt(e.clientX, e.clientY, factor)
     } else {
       // 普通滚轮 / 触摸板双指滑动：平移画布
       state.tx -= e.deltaX * unit

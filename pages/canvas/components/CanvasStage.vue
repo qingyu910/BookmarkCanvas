@@ -6,6 +6,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useCanvasTransform } from '../composables/useCanvasTransform'
 import { useDragAndDrop } from '../composables/useDragAndDrop'
+import { useSidebarDrag } from '../composables/useSidebarDrag'
 import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { usePositionsStore } from '../../../src/stores/positions'
 import { useViewportStore } from '../../../src/stores/viewport'
@@ -27,7 +28,8 @@ const sidebar = useSidebarStore()
 
 const rootEl = ref<HTMLElement | null>(null)
 const transform = useCanvasTransform(() => rootEl.value)
-const dnd = useDragAndDrop({ toContent: transform.toContent })
+const sidebarDrag = useSidebarDrag()
+const dnd = useDragAndDrop({ toContent: transform.toContent, sidebarDrag })
 
 // 嵌套在普通对象里的 ref 不会被模板自动解包，必须解构到 setup 顶层
 const panning = transform.panning
@@ -159,7 +161,7 @@ function onLocateBookmark(id: string) {
 
 <template>
   <div class="stage-wrap">
-    <Sidebar @locate="onLocateDir" @locate-bookmark="onLocateBookmark" />
+    <Sidebar :drag="sidebarDrag" @locate="onLocateDir" @locate-bookmark="onLocateBookmark" />
 
     <div ref="rootEl" class="stage" :class="{ panning }">
       <div class="world" :style="containerStyle">

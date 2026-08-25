@@ -72,6 +72,19 @@ export const useSidebarStore = defineStore('sidebar', {
       }
     },
 
+    /** 一键折叠：将给定目录集合全部置为折叠态（去重） */
+    collapseAll(ids: string[]) {
+      this.collapsedDirIds = [...new Set(ids)]
+      this.scheduleSave()
+    },
+
+    /** 一键展开：清空折叠集合 */
+    expandAll() {
+      if (this.collapsedDirIds.length === 0) return
+      this.collapsedDirIds = []
+      this.scheduleSave()
+    },
+
     scheduleSave() {
       if (this._saveTimer) clearTimeout(this._saveTimer)
       this._saveTimer = setTimeout(() => {

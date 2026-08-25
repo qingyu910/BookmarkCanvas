@@ -509,8 +509,14 @@ body {
   text-transform: uppercase;
   color: var(--text-faint);
 }
+.sidebar-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
 .collapse-btn,
-.expand-btn {
+.expand-btn,
+.sidebar-tool-btn {
   width: 26px;
   height: 26px;
   border: none;
@@ -524,9 +530,16 @@ body {
   justify-content: center;
 }
 .collapse-btn:hover,
-.expand-btn:hover {
+.expand-btn:hover,
+.sidebar-tool-btn:hover {
   background: var(--hover);
   color: var(--text);
+}
+.collapse-btn:disabled,
+.expand-btn:disabled,
+.sidebar-tool-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 /* 树体 */

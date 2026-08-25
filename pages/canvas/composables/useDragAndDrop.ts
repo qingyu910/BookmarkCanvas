@@ -14,6 +14,7 @@ import { usePositionsStore } from '../../../src/stores/positions'
 import { useToastStore } from '../../../src/stores/toast'
 import type { Point } from '../../../src/lib/layout'
 import { markDragEnd } from '../../../src/lib/dragGuard'
+import type { SidebarDrag, SidebarDragSource } from './useSidebarDrag'
 
 export interface DropTarget {
   tableId: string
@@ -42,10 +43,13 @@ const DRAG_THRESHOLD_PX = 4
 export function useDragAndDrop(opts: {
   toContent: (clientX: number, clientY: number) => Point
   onMovedOnwards?: (bookmarkId: string, target: MoveTarget) => void
+  /** 侧边栏拖拽实例：行拖拽命中侧边栏树时复用其命中检测/提交与视觉反馈 */
+  sidebarDrag?: SidebarDrag
 }) {
   const bookmarks = useBookmarksStore()
   const positions = usePositionsStore()
   const toast = useToastStore()
+  const sidebarDrag = opts.sidebarDrag
 
   /** 是否处于活跃拖拽（超过阈值后） */
   const dragging = ref<DragState | null>(null)
@@ -102,6 +106,8 @@ export function useDragAndDrop(opts: {
       press.started = true
       dragging.value = press.state
       if (press.state.kind === 'row') {
+        // 撑开侧边栏落点槽，使行拖拽可命中树（externalActive 计入 dnd-active）
+        if (sidebarDrag) sidebarDrag.externalActive.value = true
         const item = bookmarks.bookmark(press.state.bookmarkId)
         ghost.value = {
           x: e.clientX,
@@ -123,6 +129,23 @@ export function useDragAndDrop(opts: {
 
     // 行拖拽：更新幽灵 + 命中检测
     ghost.value = { x: e.clientX, y: e.clientY, text: ghost.value?.text ?? '', url: ghost.value?.url ?? '' }
+
+    // 优先检测侧边栏树落点（命中则驱动侧边栏视觉，跳过画布命中）
+    if (sidebarDrag) {
+      const source: SidebarDragSource = {
+        kind: 'bookmark',
+        id: press.state.bookmarkId,
+        fromParentId: press.state.fromParentId,
+        fromIndex: press.state.fromIndex,
+      }
+      const sbTarget = sidebarDrag.hitTest(e.clientX, e.clientY, source)
+      sidebarDrag.dropTarget.value = sbTarget
+      if (sbTarget) {
+        dropTarget.value = null
+        return
+      }
+    }
+
     dropTarget.value = hitTest(e.clientX, e.clientY)
   }
 
@@ -175,11 +198,27 @@ export function useDragAndDrop(opts: {
   }
 
   function onPointerUp() {
-    if (press.state && press.started && press.state.kind === 'row' && dropTarget.value) {
-      void commitRowMove(press.state, dropTarget.value)
+    if (press.state && press.started && press.state.kind === 'row') {
+      const sbTarget = sidebarDrag?.dropTarget.value
+      if (sbTarget && sidebarDrag) {
+        // 命中侧边栏树：委托侧边栏提交（复用其 resolveTarget + apiIndex + 回滚）
+        const source: SidebarDragSource = {
+          kind: 'bookmark',
+          id: press.state.bookmarkId,
+          fromParentId: press.state.fromParentId,
+          fromIndex: press.state.fromIndex,
+        }
+        void sidebarDrag.commit(source, sbTarget)
+      } else if (dropTarget.value) {
+        void commitRowMove(press.state, dropTarget.value)
+      }
     }
     // 表头拖拽：位置已实时写入 positions store，松手即完成（C1 持久化由 store 去抖保存）
     if (press.started) markDragEnd()
+    if (sidebarDrag) {
+      sidebarDrag.externalActive.value = false
+      sidebarDrag.dropTarget.value = null
+    }
     press.state = null
     press.started = false
     dragging.value = null
@@ -188,6 +227,10 @@ export function useDragAndDrop(opts: {
   }
 
   function onPointerCancel() {
+    if (sidebarDrag) {
+      sidebarDrag.externalActive.value = false
+      sidebarDrag.dropTarget.value = null
+    }
     press.state = null
     press.started = false
     dragging.value = null

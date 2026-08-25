@@ -9,7 +9,7 @@
 import { computed, onBeforeUnmount, onMounted, provide } from 'vue'
 import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useSidebarStore } from '../../../src/stores/sidebar'
-import { useSidebarDrag } from '../composables/useSidebarDrag'
+import type { SidebarDrag } from '../composables/useSidebarDrag'
 import { ICONS } from '../../../src/lib/icons'
 import SidebarTreeNode from './SidebarTreeNode.vue'
 
@@ -18,9 +18,11 @@ const emit = defineEmits<{
   locateBookmark: [bookmarkId: string]
 }>()
 
+const props = defineProps<{ drag: SidebarDrag }>()
+
 const bookmarks = useBookmarksStore()
 const sidebar = useSidebarStore()
-const drag = useSidebarDrag()
+const drag = props.drag
 
 provide('fb-sidebar-ctx', {
   locateDir: (dirId: string) => emit('locate', dirId),
@@ -31,6 +33,18 @@ provide('fb-sidebar-ctx', {
 const rootId = computed(() => bookmarks.rootId)
 /** 顶层目录（跳过空名的根容器，直接渲染书签栏/其他书签等） */
 const topDirIds = computed(() => (rootId.value ? bookmarks.childSubdirs(rootId.value) : []))
+/** 有子项的目录 id（一键折叠时需置为折叠态） */
+const collapsibleDirIds = computed(() =>
+  bookmarks.directoryIds.filter(
+    (id) => bookmarks.childSubdirs(id).length + bookmarks.childBookmarks(id).length > 0,
+  ),
+)
+/** 是否存在已折叠目录（决定「全部展开」按钮可用性） */
+const hasCollapsedDir = computed(() => sidebar.collapsedDirIds.length > 0)
+
+function collapseAllDirs() {
+  sidebar.collapseAll(collapsibleDirIds.value)
+}
 
 /** 分隔条拖拽调宽 */
 let resizing: { startX: number; startW: number } | null = null
@@ -81,7 +95,11 @@ const dropLineTop = computed(() => {
     <template v-if="!sidebar.collapsed">
       <div class="sidebar-head">
         <span class="sidebar-title">书签树</span>
-        <button type="button" class="collapse-btn" title="折叠侧边栏" @click="sidebar.toggleCollapse">{{ ICONS.SIDEBAR_HIDE }}</button>
+        <div class="sidebar-tools">
+          <button type="button" class="sidebar-tool-btn" title="全部折叠" :disabled="!collapsibleDirIds.length" @click="collapseAllDirs">{{ ICONS.CHEVRON_RIGHT }}</button>
+          <button type="button" class="sidebar-tool-btn" title="全部展开" :disabled="!hasCollapsedDir" @click="sidebar.expandAll">{{ ICONS.CHEVRON_DOWN }}</button>
+          <button type="button" class="collapse-btn" title="折叠侧边栏" @click="sidebar.toggleCollapse">{{ ICONS.SIDEBAR_HIDE }}</button>
+        </div>
       </div>
       <div class="sidebar-body">
         <SidebarTreeNode v-for="id in topDirIds" :key="id" :dir-id="id" :depth="0" />
