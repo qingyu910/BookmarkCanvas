@@ -8,10 +8,6 @@
     "default_popup": "src/popup/index.html",
     "default_title": "BookmarkCanvas"
   },
-  "background": {
-    "service_worker": "src/background/index.ts",
-    "type": "module"
-  },
   "permissions": ["bookmarks", "storage"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "icons": {

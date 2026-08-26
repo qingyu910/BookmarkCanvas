@@ -11,7 +11,7 @@ export interface ToastItem {
 }
 
 let nextId = 1
-// 未触发的计时器集合（测试 / HMR 重建时由 dispose 清理，避免回调污染新实例）
+// 未触发的计时器集合：toast store 为画布单例，计时器随标签页生命周期释放，无需手动 dispose
 const timers = new Set<ReturnType<typeof setTimeout>>()
 
 export const useToastStore = defineStore('toast', {
@@ -28,13 +28,6 @@ export const useToastStore = defineStore('toast', {
         timers.delete(t)
       }, durationMs)
       timers.add(t)
-    },
-
-    /** 清理所有未触发计时器（测试隔离 / HMR 重建时调用） */
-    dispose() {
-      for (const t of timers) clearTimeout(t)
-      timers.clear()
-      this.items = []
     },
   },
 })

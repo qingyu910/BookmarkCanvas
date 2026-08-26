@@ -28,8 +28,9 @@ npm run e2e          # Playwright 烟囱测试
 ### 三个入口
 
 1. **popup**（`src/popup/`）：仅入口，显示书签总数，`chrome.tabs.create` 打开画布页后关闭自身。
-2. **background service worker**（`src/background/index.ts`）：只处理 `fb:check-url` 消息（协议在 `src/lib/messaging.ts`）。
-3. **画布页**（`pages/canvas/`）：全屏单页，是绝大部分逻辑所在。构建产物路径为 `pages/canvas.html`，打开必须用 `chrome.runtime.getURL('pages/canvas.html')`。extension.js 约定：`pages/` 下的 html 自动成为构建入口。
+2. **画布页**（`pages/canvas/`）：全屏单页，是绝大部分逻辑所在。构建产物路径为 `pages/canvas.html`，打开必须用 `chrome.runtime.getURL('pages/canvas.html')`。extension.js 约定：`pages/` 下的 html 自动成为构建入口。
+
+> 注：项目无 background service worker。连通性检测在画布页直接 fetch（见下「易踩的坑」），曾有的 `fb:check-url` 消息通道已删除。
 
 ### 画布页布局
 
@@ -41,7 +42,7 @@ npm run e2e          # Playwright 烟囱测试
 
 ### 分层
 
-- `src/lib/`：纯逻辑（tree / layout / connectivity / storage / messaging / dragGuard），外部依赖（fetch、rng）一律参数注入，单测全部基于此层。
+- `src/lib/`：纯逻辑（tree / layout / connectivity / storage / trash / dragGuard / icons），外部依赖（fetch、rng）一律参数注入，单测全部基于此层。
 - `src/stores/`：Pinia stores，编排 lib 与 chrome API。
 - `pages/canvas/components/` + `composables/`：渲染与交互。`CanvasStage.vue` 是事件汇合点（窗口级 pointer 监听在这里挂载）。
 
@@ -59,7 +60,7 @@ npm run e2e          # Playwright 烟囱测试
 
 ### 易踩的坑
 
-- **连通性检测在画布页直接 fetch，不走 background**：MV3 给扩展页面授予 `host_permissions` 跨域 fetch 权限，而 background SW 在长 fetch 期间可能被 Chrome 终止导致 `sendMessage` 回调永不触发。background 的消息处理器保留但画布不使用它；不要"顺手"改回走消息往返。
+- **连通性检测在画布页直接 fetch，不走 background**：MV3 给扩展页面授予 `host_permissions` 跨域 fetch 权限，能读取所有响应头；background SW 在长 fetch 期间可能被 Chrome 终止导致 `sendMessage` 回调永不触发。项目已不保留 background service worker（旧的 `fb:check-url` 消息通道已删除）；不要"顺手"加回消息往返。
 - **行内按钮（连通性/删除）可点击而不触发拖拽**：靠组件在 `pointerdown` 时 `stopPropagation`（C4）+ 4px 拖拽阈值 + `dragGuard` 吞掉拖拽结束后的补发 click。三者缺一会导致按钮误触发拖拽或拖拽后误触发点击。
 - **图标是 FontAwesome SVG 内联图标**（`src/lib/icons.ts` 集中定义 `ICONS` 常量表，值为 `IconDefinition`，界面统一引用）：`pages/canvas/main.ts` 全局注册 `<FontAwesomeIcon>` 组件，模板里 `<FontAwesomeIcon :icon="ICONS.X" />`。SVG 为 `1em` + `fill: currentColor`，尺寸随容器 `font-size`、颜色随主题自动适配；`.spin`/`.chevron` 等旋转动画作用在包裹元素上，勿移到图标本身。新增图标从 `@fortawesome/free-solid-svg-icons` 具名导入（v6+ 命名，如 `faMagnifyingGlassPlus`），并在 `tests/unit/icons.test.ts` 的键清单中登记。
 - **`scripts/` 是 extension.js 保留目录**：与 `pages/` 一样，其中的脚本文件会被自动当作扩展入口编译（`public/` 则是原样拷贝进产物）。Node 工具脚本（如打包脚本 `tools/pack.mjs`）不要放进 `scripts/`/`pages/`/`public/`，否则构建会报 swc 语法错。

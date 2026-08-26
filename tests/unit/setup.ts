@@ -69,9 +69,6 @@ const chromeMock = {
   },
 }
 
-// 暴露给 store 层访问的事件总线，便于测试直接触发 onCreated/onMoved/...
-;(chromeMock as unknown as { __events: typeof bookmarksEvents }).__events = bookmarksEvents
-
 Object.defineProperty(globalThis, 'chrome', {
   value: chromeMock,
   writable: true,
@@ -81,6 +78,8 @@ Object.defineProperty(globalThis, 'chrome', {
 export function resetChromeStore() {
   for (const k of Object.keys(store)) delete store[k]
   for (const bus of Object.values(bookmarksEvents)) bus.clear()
+  // 重置 vi.fn 的调用计数与自定义返回值，避免跨用例泄漏
+  vi.clearAllMocks()
 }
 
 export function getEvents() {

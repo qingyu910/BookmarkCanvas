@@ -17,26 +17,30 @@ Chrome 中加载：`chrome://extensions` -> 开发者模式 -> 加载已解压�
 ## 结构
 
 ```
-manifest.json               MV3：popup 入口 / background / 权限
+manifest.json               MV3：popup 入口 / 权限（无 background）
 src/
-  background/index.ts       D 域：连通性检测（HEAD -> GET 回退，8s 超时）
   popup/                    A1：入口按钮 + 书签总数
-  lib/                      纯逻辑：tree / layout / storage / connectivity / messaging
-  stores/                   Pinia：bookmarks / positions / viewport / connectivity / toast
+  lib/                      纯逻辑：tree / layout / storage / connectivity / trash / dragGuard / icons
+  stores/                   Pinia：bookmarks / positions / viewport / connectivity / trash / sidebar / theme / locale / settings / toast
+  i18n/                     vue-i18n（zh-CN / zh-TW / en / ja / ko）
 pages/
   canvas/                   A2：全屏画布页（extension.js 约定：pages/ 下的 html 自动构建）
     composables/
       useCanvasTransform.ts A3/A4/A6：Ctrl+滚轮光标锚点缩放、滚轮/双指平移、空白拖拽平移
       useDragAndDrop.ts     C 域：拖表头移表 / 拖行移书签（插入线 + 高亮）
+      useSidebarDrag.ts     侧边栏树内拖拽（落点槽 + 拖入目录 + 环检测）
     components/
       CanvasStage.vue       transform 容器 + 事件汇合
+      Sidebar.vue           侧边栏外壳（调宽 / 折叠）
+      SidebarTreeNode.vue   递归目录节点 + 书签叶行
       DirectoryTable.vue    B 域：目录表
       BookmarkRow.vue       B4/D/E1：书签行
       SubdirRow.vue         B5：子目录行（点击定位）
       CanvasControls.vue    A5：右下角控件
+      TrashView.vue         E 域：回收站全屏覆盖
       ToastHost.vue         G1/G2
 tests/
-  unit/                     vitest：layout / storage / connectivity / tree
+  unit/                     vitest：layout / storage / connectivity / tree / trash / icons / dragGuard
   e2e/                      Playwright 烟囱：打开画布见到表格
 ```
 

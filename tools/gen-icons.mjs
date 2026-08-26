@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // tools/gen-icons.mjs
 // 生成 BookmarkCanvas 扩展图标（蓝色底 + 白色书签图形），无外部依赖。
-// 产出 public/icons/icon-{16,32,48,128}.png。可替换为正式品牌图标。
+// 产出 icons/icon-{16,32,48,128}.png。可替换为正式品牌图标。
 // 用法：node tools/gen-icons.mjs
 
 import { writeFileSync, mkdirSync } from 'node:fs'

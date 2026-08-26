@@ -16,12 +16,6 @@ export const useLocaleStore = defineStore('locale', {
     loaded: false,
   }),
 
-  getters: {
-    supported(): readonly string[] {
-      return SUPPORTED_LOCALES
-    },
-  },
-
   actions: {
     async init() {
       const saved = await readJson<string>(chromeStorage, StorageKeys.LOCALE_KEY)
