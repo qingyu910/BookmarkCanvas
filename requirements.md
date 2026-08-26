@@ -1,7 +1,7 @@
 # BookmarkCanvas 需求列表(v1)
 
 > 整理自《2026-08-24 BookmarkCanvas 设计规格》,按功能域分组,编号可作对照实现的 checklist。
-> 状态:已批准,实现进行中(截至 2026-08-24 已到任务 13/14)。
+> 状态:已批准,实现完成(截至 2026-08-27,A~H 域及 i18n/主题/回收站均已落地)。
 
 ## A. 入口与画布
 
@@ -9,7 +9,7 @@
 - **A2** 画布页全屏(`100vw×100vh`,overflow hidden),不在 popup 内渲染
 - **A3** 画布可缩放:Ctrl+滚轮缩放(触摸板捏合同效),以光标为锚点,范围 0.2x~3x;普通滚轮/触摸板双指滑动为平移
 - **A4** 画布可平移:拖拽空白区域
-- **A5** 右下角控件:放大 / 缩小 / 复位 / 适应内容
+- **A5** 右下角控件:放大 / 缩小 / 复位 / 适应内容 / 重新布局 / 随机打乱 / 主题切换 / 删除确认开关 / 语言切换
 - **A6** 实现:单个 transform 容器(`translate + scale`)承载所有表格,表格绝对定位
 
 ## B. 目录表格
@@ -31,8 +31,8 @@
 ## D. 连通性检测
 
 - **D1** 逐条按点击触发,不做后台批量探测
-- **D2** background 执行:`HEAD` fetch(~8s 超时)失败/非 2xx 回退 `GET`,redirect: follow
-- **D3** 判定:2xx/3xx -> 可达;4xx/5xx/超时/网络错 -> 不可达
+- **D2** 画布页直接执行(不走 background):`HEAD` fetch(~8s 超时)失败/非 2xx 回退 `GET`,redirect: follow。MV3 的 host_permissions 授予扩展页面跨域 fetch 权限且能读取全部响应头;background service worker 在长 fetch 期间可能被 Chrome 终止,导致消息回调永不触发,故不走消息往返
+- **D3** 判定:2xx/3xx -> 可达;4xx/5xx/超时/网络错 -> 不可达;其中 403/503 且响应头 `server` 命中已知 WAF -> uncertain(见 D6)
 - **D4** 状态五态图标:pending(灰)/ checking(转圈)/ reachable(绿)/ unreachable(红)/ uncertain(橙·盾牌)
 - **D5** 结果按 URL 会话内缓存(`Map`),不持久化,重开画布重新检测
 - **D6** 疑似 WAF 受限:HEAD/GET 均失败后,若最后一次响应为 403/503 且响应头 `server` 命中已知 WAF(cloudflare/akamai/incapsula 等),判为 uncertain 而非死链;fetch 不执行 JS challenge,浏览器访问可能正常
@@ -40,7 +40,7 @@
 ## E. 删除
 
 - **E1** 每行删除按钮,`confirm` 二次确认后调 `chrome.bookmarks.remove`
-- **E2** 仅支持删除书签节点(非文件夹);`onRemoved` 回包对账,幂等
+- **E2** 支持删除书签节点与目录;删目录走 `chrome.bookmarks.removeTree`;`onRemoved` 回包对账,幂等
 - **E3** 回收站：经画布删除的书签/目录子树先序列化快照存 `fb_trash`，再走原 remove/removeTree；capture 失败降级直删，删除回滚时撤销 capture
 - **E4** 恢复：按 DFS 用 `chrome.bookmarks.create` 重建子树（拿新 id）；原父目录仍存在则恢复到原位置，否则 fallback 到根书签栏；`onCreated` 幂等对账
 - **E5** 彻底删除/清空仅动 `fb_trash`（chrome 树早已真删），带二次确认；仅画布内删除可恢复
@@ -72,4 +72,4 @@
 
 ## 非目标(v1 明确不做)
 
-视口虚拟化、后台批量探测、画布内新建、跨设备同步、子目录整夹拖拽、触屏优化
+视口虚拟化、后台批量探测、画布内新建目录、跨设备同步、子目录整夹拖拽、触屏优化
