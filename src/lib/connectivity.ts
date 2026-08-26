@@ -123,6 +123,10 @@ export class ConnectivityCache {
         const result = await checkFn(url)
         this.setState(url, result.reachable ? 'reachable' : 'unreachable', result.finalUrl)
         return result
+      } catch {
+        // checkFn 异常时状态会卡在 'checking'，这里重置为不可达，避免 UI 永久转圈
+        this.setState(url, 'unreachable', null)
+        return { reachable: false, finalUrl: null }
       } finally {
         this.inflight.delete(url)
       }

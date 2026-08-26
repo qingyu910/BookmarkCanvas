@@ -28,7 +28,6 @@ async function main() {
   if (!fs.existsSync(distDir)) throw new Error('dist/chromium 不存在，先 npm run build')
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fb-drag-'))
   const context = await chromium.launchPersistentContext(userDataDir, {
-    executablePath: 'D:\\_Programs\\scoop\\apps\\googlechrome\\151.0.7922.174\\chrome.exe',
     headless: false, // MV3 service worker 需 headed 模式才初始化
     args: [`--disable-extensions-except=${distDir}`, `--load-extension=${distDir}`],
   })

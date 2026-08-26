@@ -9,6 +9,7 @@
  * 子项渲染：书签行在前、子目录在后（与 B2 一致），其间插入拖拽落点槽。
  */
 import { computed, inject, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useSidebarStore } from '../../../src/stores/sidebar'
 import { useToastStore } from '../../../src/stores/toast'
@@ -29,6 +30,7 @@ const sidebar = useSidebarStore()
 const toast = useToastStore()
 const settings = useSettingsStore()
 const ctx = inject<SidebarCtx>('fb-sidebar-ctx')!
+const { t } = useI18n()
 
 const dir = computed(() => bookmarks.directory(props.dirId))
 const bookmarkIds = computed(() => bookmarks.childBookmarks(props.dirId))
@@ -148,7 +150,7 @@ async function saveBookmarkEdit() {
   const title = bmTitleDraft.value.trim()
   const url = bmUrlDraft.value.trim()
   if (!url) {
-    toast.show('URL 不能为空')
+    toast.show(t('bookmark.urlEmpty'))
     return
   }
   await bookmarks.editBookmark(id, { title, url })
@@ -175,7 +177,7 @@ function onBookmarkDelete(e: MouseEvent, id: string) {
     return
   }
   // 复用目录删除确认弹窗的样式；此处用 window.confirm 简化单条书签
-  if (window.confirm(`删除书签「${it.title || it.url}」？`)) {
+  if (window.confirm(t('bookmark.deleteConfirm', { name: it.title || it.url }))) {
     performBookmarkRemove(id)
   }
 }
@@ -189,6 +191,15 @@ function performBookmarkRemove(id: string) {
 function isLeafDragSource(id: string): boolean {
   const d = ctx.drag.dragging.value
   return !!d && d.kind === 'bookmark' && d.id === id
+}
+
+/** 书签叶显示名 / hover URL（集中一次取节点，避免模板内重复 getter 调用） */
+function leafLabel(i: number): string {
+  const it = bookmarks.bookmark(bookmarkIds.value[i])
+  return it?.title || it?.url || ''
+}
+function leafUrl(i: number): string {
+  return bookmarks.bookmark(bookmarkIds.value[i])?.url ?? ''
 }
 
 // ---- 落点槽（书签在前、子目录在后；槽 = 在该显示位置插入）----
@@ -214,15 +225,32 @@ function slotActive(index: number): boolean {
 </script>
 
 <template>
-  <div v-if="dir" class="tree-dir" :class="{ 'drop-dir': dropDirTarget, 'drag-source': isDragSource }">
+  <div
+    v-if="dir"
+    class="tree-dir"
+    :class="{ 'drop-dir': dropDirTarget, 'drag-source': isDragSource }"
+    role="treeitem"
+    :aria-expanded="hasChildren ? expanded : undefined"
+  >
     <div
       class="tree-dir-label"
       :data-dir-drop="dirId"
+      tabindex="0"
       @click="onLabelClick"
       @dblclick="startEdit"
       @pointerdown="onLabelPointerDown"
     >
-      <span class="chevron" :class="{ expanded, empty: !hasChildren }" @pointerdown.stop @click="toggleExpand"><FontAwesomeIcon :icon="ICONS.CHEVRON_RIGHT" /></span>
+      <button
+        type="button"
+        class="chevron"
+        :class="{ expanded, empty: !hasChildren }"
+        :disabled="!hasChildren"
+        :aria-label="$t('sidebar.collapseAll')"
+        @pointerdown.stop
+        @click="toggleExpand"
+      >
+        <FontAwesomeIcon :icon="ICONS.CHEVRON_RIGHT" />
+      </button>
       <span class="dir-icon"><FontAwesomeIcon :icon="ICONS.FOLDER" /></span>
       <input
         v-if="editing"
@@ -235,10 +263,10 @@ function slotActive(index: number): boolean {
         @keydown.esc="cancelName"
         @blur="saveName"
       />
-      <span v-else class="dir-name" :title="dir.path">{{ dir.title || '（未命名）' }}</span>
+      <span v-else class="dir-name" :title="dir.path">{{ dir.title || $t('common.untitled') }}</span>
       <span v-if="!isRoot" class="node-actions" @pointerdown.stop @click.stop>
-        <button type="button" class="nbtn edit-btn" title="重命名" @click="startEdit"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
-        <button type="button" class="nbtn del-btn" title="删除" @click="onRequestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
+        <button type="button" class="nbtn edit-btn" :title="$t('common.rename')" @click="startEdit"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
+        <button type="button" class="nbtn del-btn" :title="$t('common.delete')" @click="onRequestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
       </span>
     </div>
 
@@ -265,16 +293,16 @@ function slotActive(index: number): boolean {
             <span class="leaf-icon"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></span>
             <template v-if="bookmarkEditingId === bookmarkIds[i]">
               <div class="leaf-edit" @pointerdown.stop @click.stop>
-                <input v-model="bmTitleDraft" class="tree-edit-input" placeholder="标题" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" />
-                <input v-model="bmUrlDraft" class="tree-edit-input" placeholder="URL" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" @blur="saveBookmarkEdit" />
+                <input v-model="bmTitleDraft" class="tree-edit-input" :placeholder="$t('bookmark.titlePh')" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" />
+                <input v-model="bmUrlDraft" class="tree-edit-input" :placeholder="$t('bookmark.urlPh')" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" @blur="saveBookmarkEdit" />
               </div>
-              <button type="button" class="nbtn ok-btn" title="保存" @pointerdown.stop @click.stop="saveBookmarkEdit"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
-              <button type="button" class="nbtn del-btn" title="取消" @pointerdown.stop @click.stop="cancelBookmarkEdit"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
+              <button type="button" class="nbtn ok-btn" :title="$t('common.save')" @pointerdown.stop @click.stop="saveBookmarkEdit"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
+              <button type="button" class="nbtn del-btn" :title="$t('common.cancel')" @pointerdown.stop @click.stop="cancelBookmarkEdit"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
             </template>
             <template v-else>
-              <span class="leaf-name" :title="bookmarks.bookmark(bookmarkIds[i])?.url">{{ bookmarks.bookmark(bookmarkIds[i])?.title || bookmarks.bookmark(bookmarkIds[i])?.url }}</span>
+              <span class="leaf-name" :title="leafUrl(i)">{{ leafLabel(i) }}</span>
               <span class="node-actions" @pointerdown.stop @click.stop>
-                <button type="button" class="nbtn del-btn" title="删除" @click="(e: MouseEvent) => onBookmarkDelete(e, bookmarkIds[i])"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
+                <button type="button" class="nbtn del-btn" :title="$t('common.delete')" @click="(e: MouseEvent) => onBookmarkDelete(e, bookmarkIds[i])"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
               </span>
             </template>
           </div>
@@ -292,11 +320,11 @@ function slotActive(index: number): boolean {
     <div v-if="deleteConfirmVisible" class="modal-mask" @click="deleteConfirmVisible = false">
       <div class="modal" @click.stop>
         <p class="modal-text">
-          删除目录「{{ dir?.title }}」？目录内 {{ bookmarkIds.length + subdirIds.length }} 项内容将一并删除。
+          {{ $t('dir.deleteConfirm', { name: dir?.title, count: bookmarkIds.length + subdirIds.length }) }}
         </p>
         <div class="modal-actions">
-          <button type="button" class="modal-btn" @click="deleteConfirmVisible = false">取消</button>
-          <button type="button" class="modal-btn danger" @click="performDelete">删除</button>
+          <button type="button" class="modal-btn" @click="deleteConfirmVisible = false">{{ $t('common.cancel') }}</button>
+          <button type="button" class="modal-btn danger" @click="performDelete">{{ $t('common.delete') }}</button>
         </div>
       </div>
     </div>

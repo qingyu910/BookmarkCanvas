@@ -10,6 +10,7 @@ import { useViewportStore } from '../../src/stores/viewport'
 import { useThemeStore } from '../../src/stores/theme'
 import { useSettingsStore } from '../../src/stores/settings'
 import { useSidebarStore } from '../../src/stores/sidebar'
+import { useLocaleStore } from '../../src/stores/locale'
 import CanvasStage from './components/CanvasStage.vue'
 
 const bookmarks = useBookmarksStore()
@@ -18,12 +19,20 @@ const viewport = useViewportStore()
 const theme = useThemeStore()
 const settings = useSettingsStore()
 const sidebar = useSidebarStore()
+const locale = useLocaleStore()
 
 const ready = ref(false)
 let detach: (() => void) | null = null
 
 onMounted(async () => {
-  await Promise.all([positions.load(), viewport.load(), theme.init(), settings.load(), sidebar.load()])
+  await Promise.all([
+    positions.load(),
+    viewport.load(),
+    theme.init(),
+    settings.load(),
+    sidebar.load(),
+    locale.init(),
+  ])
   await bookmarks.load()
   // 默认展开第一级目录（依赖书签树就绪；旧版折叠数据在此迁移）
   sidebar.initExpansion()
@@ -49,10 +58,10 @@ onBeforeUnmount(() => {
 
     <!-- G4：书签 API 不可用的空状态 -->
     <div v-else-if="ready && bookmarks.apiUnavailable" class="empty">
-      <p>书签 API 不可用，请检查扩展是否已授予「bookmarks」权限。</p>
+      <p>{{ $t('canvas.apiUnavailable') }}</p>
     </div>
     <div v-else class="empty">
-      <p>加载中…</p>
+      <p>{{ $t('canvas.loading') }}</p>
     </div>
   </div>
 </template>

@@ -29,10 +29,19 @@ test('打开画布见到表格', async () => {
     }
     const extId = serviceWorker.url().split('/')[2]
 
+    // 预置一条书签到「书签栏」(id=1)，保证全新 profile 也有可渲染内容
+    await serviceWorker.evaluate(async () => {
+      await chrome.bookmarks.create({
+        parentId: '1',
+        title: 'BookmarkCanvas e2e',
+        url: 'https://example.com',
+      })
+    })
+
     const page = await context.newPage()
     await page.goto(`chrome-extension://${extId}/pages/canvas.html`)
 
-    // 至少一张目录表格渲染出来（默认用户环境至少有「书签栏」等根目录）
+    // 至少一张目录表格渲染出来
     const table = page.locator('.fb-table').first()
     await expect(table).toBeVisible({ timeout: 10_000 })
     await expect(table.locator('.fb-table-header')).toBeVisible()

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目概览
 
-FastBookmark 是一个 MV3 Chrome 扩展（书签画布）：所有书签目录平铺为画布上的表格，支持拖拽整理、连通性检测、删除。技术栈为 Vue 3 + Pinia + TypeScript，构建工具是 extension.js 4.x（rspack，`extension dev/build` 命令）。
+BookmarkCanvas 是一个 MV3 Chrome 扩展（书签画布）：所有书签目录平铺为画布上的表格，支持拖拽整理、连通性检测、删除。技术栈为 Vue 3 + Pinia + TypeScript，构建工具是 extension.js 4.x（rspack，`extension dev/build` 命令）。
 
 需求可追溯性是本项目约定：`requirements.md` 按功能域编号（A1~G4），源码注释中大量引用这些编号（如 `// C3`、`// F2`）。改动时保持注释中的编号引用，新功能对照需求域编号标注。
 

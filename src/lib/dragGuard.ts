@@ -13,3 +13,8 @@ export function markDragEnd(): void {
 export function shouldSuppressClick(): boolean {
   return performance.now() < suppressUntil
 }
+
+/** 重置抑制窗口（仅供测试隔离模块级状态） */
+export function reset(): void {
+  suppressUntil = 0
+}

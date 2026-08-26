@@ -13,7 +13,7 @@ chrome.runtime.onMessage.addListener((msg: unknown, _sender, sendResponse) => {
   void checkUrl(msg.url, (input, init) => fetch(input, init))
     .then((result): CheckUrlResponse => ({ ok: true, result }))
     .catch((e): CheckUrlResponse => {
-      console.warn('[FastBookmark] background 检测异常:', e)
+      console.warn('[BookmarkCanvas] background 检测异常:', e)
       return { ok: false, error: String(e) }
     })
     .then(sendResponse)

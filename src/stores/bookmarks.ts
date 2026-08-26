@@ -7,6 +7,7 @@
 
 import { defineStore } from 'pinia'
 import { flattenTree, rootIdOf, type BookmarkNode, type BookmarkTree } from '../lib/tree'
+import i18n from '../i18n'
 import { useToastStore } from './toast'
 
 const emptyTree = (): BookmarkTree => ({
@@ -126,7 +127,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
         this.loaded = true
         this.apiUnavailable = false
       } catch (e) {
-        console.warn('[FastBookmark] bookmarks API 不可用:', e)
+        console.warn('[BookmarkCanvas] bookmarks API 不可用:', e)
         this.apiUnavailable = true
         this.loaded = true
       }
@@ -134,14 +135,13 @@ export const useBookmarksStore = defineStore('bookmarks', {
 
     // ---- 内部结构操作（不持久化，供乐观更新与事件对账复用）----
 
-    /** 从父级 childIds 中摘除节点（若存在），返回原 { parentId, index } */
-    detachNode(id: string): { parentId: string; index: number } | null {
+    /** 从父级 childIds 中摘除节点（若存在） */
+    detachNode(id: string): void {
       const node = this.tree.nodes[id]
-      if (!node || node.parentId == null) return null
+      if (!node || node.parentId == null) return
       const list = this.tree.childIds[node.parentId]
       const index = list ? list.indexOf(id) : -1
-      if (index >= 0) list!.splice(index, 1)
-      return { parentId: node.parentId, index }
+      if (index >= 0 && list) list.splice(index, 1)
     },
 
     /** 插入到 childIds[parentId] 的 index 位置（clamp），并同步维护 node.index */
@@ -202,10 +202,10 @@ export const useBookmarksStore = defineStore('bookmarks', {
         // 成功：onMoved 事件对账（幂等）
         return true
       } catch (e) {
-        console.warn('[FastBookmark] move 失败，回滚:', e)
+        console.warn('[BookmarkCanvas] move 失败，回滚:', e)
         this.detachNode(id)
         this.insertNode(id, fromParentId, fromIndex)
-        useToastStore().show(`移动「${node.title}」失败，已还原`)
+        useToastStore().show(i18n.global.t('toast.moveFailed', { title: node.title }))
         return false
       }
     },
@@ -229,11 +229,11 @@ export const useBookmarksStore = defineStore('bookmarks', {
         await chrome.bookmarks.move(id, { parentId: target.parentId, index: insertIndex })
         return true
       } catch (e) {
-        console.warn('[FastBookmark] 移动目录失败，回滚:', e)
+        console.warn('[BookmarkCanvas] 移动目录失败，回滚:', e)
         this.detachNode(id)
         this.insertNode(id, fromParentId, fromIndex)
         this.recomputePaths(id)
-        useToastStore().show(`移动目录「${node.title}」失败，已还原`)
+        useToastStore().show(i18n.global.t('toast.moveDirFailed', { title: node.title }))
         return false
       }
     },
@@ -251,10 +251,10 @@ export const useBookmarksStore = defineStore('bookmarks', {
         // 成功：onChanged 事件对账
         return true
       } catch (e) {
-        console.warn('[FastBookmark] 保存书签失败，回滚:', e)
+        console.warn('[BookmarkCanvas] 保存书签失败，回滚:', e)
         node.title = before.title
         node.url = before.url
-        useToastStore().show('保存书签失败')
+        useToastStore().show(i18n.global.t('toast.saveFailed'))
         return false
       }
     },
@@ -271,10 +271,10 @@ export const useBookmarksStore = defineStore('bookmarks', {
         await chrome.bookmarks.update(id, { title })
         return true
       } catch (e) {
-        console.warn('[FastBookmark] 重命名目录失败，回滚:', e)
+        console.warn('[BookmarkCanvas] 重命名目录失败，回滚:', e)
         node.title = before
         this.recomputePaths(id)
-        useToastStore().show('重命名目录失败')
+        useToastStore().show(i18n.global.t('toast.renameFailed'))
         return false
       }
     },
@@ -296,7 +296,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
         // 成功：onRemoved 事件对账（幂等，已删除则 no-op）
         return true
       } catch (e) {
-        console.warn('[FastBookmark] 删除书签失败，回滚:', e)
+        console.warn('[BookmarkCanvas] 删除书签失败，回滚:', e)
         this.tree.nodes[id] = {
           id,
           parentId: snapshot.parentId,
@@ -306,7 +306,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
           path: '',
         }
         this.insertNode(id, snapshot.parentId, snapshot.index)
-        useToastStore().show(`删除「${snapshot.title}」失败，已还原`)
+        useToastStore().show(i18n.global.t('toast.deleteFailed', { title: snapshot.title }))
         return false
       }
     },
@@ -348,13 +348,13 @@ export const useBookmarksStore = defineStore('bookmarks', {
         // 成功：onRemoved 事件对账；positions 由 App 的 watcher 清理
         return true
       } catch (e) {
-        console.warn('[FastBookmark] 删除目录失败，回滚:', e)
+        console.warn('[BookmarkCanvas] 删除目录失败，回滚:', e)
         for (const cur of subtreeIds) {
           if (nodesSnap[cur]) this.tree.nodes[cur] = { ...nodesSnap[cur] }
           if (childIdsSnap[cur]) this.tree.childIds[cur] = [...childIdsSnap[cur]]
         }
         this.insertNode(id, parentId, fromIndex)
-        useToastStore().show(`删除目录「${title}」失败，已还原`)
+        useToastStore().show(i18n.global.t('toast.deleteDirFailed', { title }))
         return false
       }
     },
@@ -395,10 +395,10 @@ export const useBookmarksStore = defineStore('bookmarks', {
           path: '',
         })
       } catch (e) {
-        console.warn('[FastBookmark] 新建书签失败，回滚:', e)
+        console.warn('[BookmarkCanvas] 新建书签失败，回滚:', e)
         this.detachNode(tempId)
         delete this.tree.nodes[tempId]
-        useToastStore().show('新建书签失败')
+        useToastStore().show(i18n.global.t('toast.createBookmarkFailed'))
         return null
       }
     },
@@ -441,11 +441,11 @@ export const useBookmarksStore = defineStore('bookmarks', {
         this.tree.childIds[created.id] = []
         return this.swapTempNode(tempId, realNode)
       } catch (e) {
-        console.warn('[FastBookmark] 新建目录失败，回滚:', e)
+        console.warn('[BookmarkCanvas] 新建目录失败，回滚:', e)
         this.detachNode(tempId)
         delete this.tree.nodes[tempId]
         delete this.tree.childIds[tempId]
-        useToastStore().show('新建目录失败')
+        useToastStore().show(i18n.global.t('toast.createDirFailed'))
         return null
       }
     },
@@ -537,8 +537,12 @@ export const useBookmarksStore = defineStore('bookmarks', {
         // 幂等分支：store action 乐观创建后事件回包，或重复事件
         existing.title = node.title
         if (existing.url != null && typeof node.url === 'string') existing.url = node.url
-        this.detachNode(node.id)
-        this.insertNode(node.id, parentId, node.index ?? (this.tree.childIds[parentId] ?? []).length)
+        // 仅非根节点需校正位置（detachNode/insertNode 假定 parentId 为字符串键；
+        // 根节点 parentId 为 null，与 flattenTree 一致不登记到任何 childIds）
+        if (parentId) {
+          this.detachNode(node.id)
+          this.insertNode(node.id, parentId, node.index ?? (this.tree.childIds[parentId] ?? []).length)
+        }
         if (existing.url == null) this.recomputePaths(node.id)
         return
       }
@@ -557,10 +561,13 @@ export const useBookmarksStore = defineStore('bookmarks', {
         this.tree.childIds[node.id] = []
       }
       this.tree.nodes[node.id] = created
-      const list = this.tree.childIds[parentId] ?? (this.tree.childIds[parentId] = [])
-      if (!list.includes(node.id)) {
-        const clamped = Math.max(0, Math.min(node.index ?? list.length, list.length))
-        list.splice(clamped, 0, node.id)
+      // 根节点（parentId 为空）无父级列表，与 flattenTree 一致；非根才登记到父级 childIds
+      if (parentId) {
+        const list = this.tree.childIds[parentId] ?? (this.tree.childIds[parentId] = [])
+        if (!list.includes(node.id)) {
+          const clamped = Math.max(0, Math.min(node.index ?? list.length, list.length))
+          list.splice(clamped, 0, node.id)
+        }
       }
     },
 

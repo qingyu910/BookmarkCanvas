@@ -21,6 +21,7 @@ import {
   faCircleXmark,
   faExpand,
   faFolder,
+  faGlobe,
   faHouse,
   faMagnifyingGlassMinus,
   faMagnifyingGlassPlus,
@@ -64,4 +65,5 @@ export const ICONS = {
   SIDEBAR_HIDE: faAnglesLeft,
   SIDEBAR_SHOW: faAnglesRight,
   BOOKMARK: faBookmark,
+  LANGUAGE: faGlobe, // 语言选择器
 } as const

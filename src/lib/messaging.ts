@@ -24,7 +24,11 @@ export function isCheckUrlRequest(msg: unknown): msg is CheckUrlRequest {
   )
 }
 
-/** canvas 侧调用：向 background 请求检测某 URL */
+/**
+ * canvas 侧调用：向 background 请求检测某 URL。
+ * @deprecated 画布页改为直接 fetch（不走 background），见 CLAUDE.md「连通性检测在画布页直接 fetch」。
+ *   此函数仅保留协议定义，新代码勿调用。
+ */
 export function requestCheckUrl(url: string): Promise<CheckUrlResponse> {
   return new Promise((resolve) => {
     chrome.runtime.sendMessage({ type: MSG_CHECK_URL, url } satisfies CheckUrlRequest, (res) => {

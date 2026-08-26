@@ -1,5 +1,5 @@
 {
-  "name": "fastbookmark",
+  "name": "bookmarkcanvas",
   "version": "1.2.0",
   "private": true,
   "type": "module",
@@ -17,7 +17,8 @@
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@fortawesome/vue-fontawesome": "^3.3.3",
     "pinia": "^2.2.6",
-    "vue": "^3.5.13"
+    "vue": "^3.5.13",
+    "vue-i18n": "^11.4.10"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.0",

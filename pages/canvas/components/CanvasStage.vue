@@ -93,10 +93,15 @@ function fitContent() {
   transform.state.ty = viewport.ty
 }
 
-/** 从 DOM 实测某张表的真实高度（offsetHeight 不受画布 scale 影响） */
-function tableHeightOf(dirId: string): number {
-  const el = document.querySelector<HTMLElement>(`.fb-table[data-dir-id="${dirId}"]`)
-  return el?.offsetHeight ?? TABLE_HEIGHT
+/** 一次性从 DOM 实测所有表的真实高度（offsetHeight 不受画布 scale 影响） */
+function measureTableHeights(): Record<string, number> {
+  const out: Record<string, number> = {}
+  const els = document.querySelectorAll<HTMLElement>('.fb-table[data-dir-id]')
+  for (const el of els) {
+    const id = el.dataset.dirId
+    if (id) out[id] = el.offsetHeight
+  }
+  return out
 }
 
 /** 重新布局：DFS 序按真实表高竖向装箱铺满视口，随后适应内容展示 */
@@ -107,8 +112,9 @@ function relayout() {
     const dir = bookmarks.directory(id)!
     return { id: dir.id, parentId: dir.parentId }
   })
+  const measured = measureTableHeights()
   const heights: Record<string, number> = {}
-  for (const d of dirInfos) heights[d.id] = tableHeightOf(d.id)
+  for (const d of dirInfos) heights[d.id] = measured[d.id] ?? TABLE_HEIGHT
   const next = columnLayout(dirInfos, (dirId) => bookmarks.childSubdirs(dirId), el.clientWidth, el.clientHeight, heights)
   positions.replaceAll(next)
   fitContent()

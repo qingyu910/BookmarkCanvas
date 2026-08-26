@@ -1,4 +1,4 @@
-# FastBookmark
+# BookmarkCanvas
 
 书签画布 Chrome 扩展：所有书签目录平铺为画布上的表格，支持拖拽整理、连通性检测、删除。
 需求对照见 `requirements.md`（A~H 各域编号在源码注释中标注）。

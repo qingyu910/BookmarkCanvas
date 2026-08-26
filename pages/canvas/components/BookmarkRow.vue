@@ -4,6 +4,7 @@
  * 连通性/删除按钮不触发拖拽（C4）：pointerdown stopPropagation。
  */
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useConnectivityStore } from '../../../src/stores/connectivity'
 import { useToastStore } from '../../../src/stores/toast'
@@ -30,6 +31,7 @@ const bookmarks = useBookmarksStore()
 const connectivity = useConnectivityStore()
 const toast = useToastStore()
 const settings = useSettingsStore()
+const { t } = useI18n()
 
 /** 删除确认弹窗状态 */
 const confirmVisible = ref(false)
@@ -61,7 +63,7 @@ async function saveEdit() {
   const title = titleDraft.value.trim()
   const url = urlDraft.value.trim()
   if (!url) {
-    toast.show('URL 不能为空')
+    toast.show(t('bookmark.urlEmpty'))
     return
   }
   // store action：乐观更新 + 失败回滚 + toast；URL 变化后该条连通性缓存自动回到 pending
@@ -90,7 +92,7 @@ const redirectInfo = computed<{ kind: 'remap' | 'redirect'; finalUrl: string } |
 /** 行 hover 提示：重定向信息优先，否则完整 URL */
 const hoverTitle = computed(() => {
   const r = redirectInfo.value
-  if (r) return `可达 · 已跳转到 ${r.finalUrl}`
+  if (r) return t('conn.reachableJumped', { url: r.finalUrl })
   return item.value?.url ?? ''
 })
 
@@ -135,12 +137,13 @@ function confirmDelete() {
   performRemove(target.id)
 }
 
-const statusIcon = computed<Record<ConnStatus, IconDefinition>>(() => ({
+/** 连通性四态图标映射（静态常量，无需每实例重建） */
+const STATUS_ICON: Record<ConnStatus, IconDefinition> = {
   pending: ICONS.STATUS_PENDING,
   checking: ICONS.STATUS_CHECKING,
   reachable: ICONS.STATUS_REACHABLE,
   unreachable: ICONS.STATUS_UNREACHABLE,
-}))
+}
 /** 连通性按钮最终图标：跳转用外链箭头、域名重映射用左右箭头 */
 const checkIcon = computed<IconDefinition>(() => {
   if (status.value === 'checking') return ICONS.STATUS_CHECKING
@@ -149,16 +152,16 @@ const checkIcon = computed<IconDefinition>(() => {
     if (redirectInfo.value?.kind === 'redirect') return ICONS.STATUS_REDIRECT
     return ICONS.STATUS_REACHABLE
   }
-  return statusIcon.value[status.value]
+  return STATUS_ICON[status.value]
 })
 /** 连通性按钮 title */
 const checkTitle = computed(() => {
-  if (status.value === 'checking') return '检测中…'
-  if (status.value === 'pending') return '检测连通性'
-  if (status.value === 'unreachable') return '不可达'
+  if (status.value === 'checking') return t('conn.checking')
+  if (status.value === 'pending') return t('conn.check')
+  if (status.value === 'unreachable') return t('conn.unreachable')
   const r = redirectInfo.value
-  if (r) return `可达 · 跳转到 ${r.finalUrl}`
-  return '可达'
+  if (r) return t('conn.reachableRedirect', { url: r.finalUrl })
+  return t('conn.reachable')
 })
 
 /** 单击书签行 -> 新标签页打开（前台）；编辑态不跳转 */
@@ -197,11 +200,11 @@ function onRowAuxClick(e: MouseEvent) {
       <!-- 编辑态：输入区的 pointerdown/click/auxclick 均不冒泡到整行，
            否则点输入框会触发行点击跳转（同侧边栏 .leaf-edit 模式） -->
       <div class="edit-fields" @pointerdown.stop @click.stop @auxclick.stop>
-        <input v-model="titleDraft" class="edit-input" placeholder="标题" @keydown.enter="saveEdit" @keydown.esc="cancelEdit" />
-        <input v-model="urlDraft" class="edit-input" placeholder="URL" @keydown.enter="saveEdit" @keydown.esc="cancelEdit" />
+        <input v-model="titleDraft" class="edit-input" :placeholder="$t('bookmark.titlePh')" @keydown.enter="saveEdit" @keydown.esc="cancelEdit" />
+        <input v-model="urlDraft" class="edit-input" :placeholder="$t('bookmark.urlPh')" @keydown.enter="saveEdit" @keydown.esc="cancelEdit" />
       </div>
-      <button type="button" class="btn ok" title="保存" @pointerdown.stop @click.stop="saveEdit"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
-      <button type="button" class="btn del" title="取消" @pointerdown.stop @click.stop="cancelEdit"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
+      <button type="button" class="btn ok" :title="$t('common.save')" @pointerdown.stop @click.stop="saveEdit"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
+      <button type="button" class="btn del" :title="$t('common.cancel')" @pointerdown.stop @click.stop="cancelEdit"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
     </template>
 
     <!-- 普通模式 -->
@@ -222,10 +225,10 @@ function onRowAuxClick(e: MouseEvent) {
       >
         <span :class="{ spin: status === 'checking' }"><FontAwesomeIcon :icon="checkIcon" /></span>
       </button>
-      <button type="button" class="btn edit" title="编辑标题/URL" @pointerdown.stop @click.stop="startEdit">
+      <button type="button" class="btn edit" :title="$t('bookmark.editTitle')" @pointerdown.stop @click.stop="startEdit">
         <FontAwesomeIcon :icon="ICONS.EDIT" />
       </button>
-      <button type="button" class="btn del" title="删除" @pointerdown="onDeleteClick" @click.stop @auxclick.stop>
+      <button type="button" class="btn del" :title="$t('common.delete')" @pointerdown="onDeleteClick" @click.stop @auxclick.stop>
         <FontAwesomeIcon :icon="ICONS.DELETE" />
       </button>
     </template>
@@ -235,14 +238,14 @@ function onRowAuxClick(e: MouseEvent) {
   <Teleport to="body">
     <div v-if="confirmVisible" class="modal-mask" @click="cancelDelete">
       <div class="modal" @click.stop>
-        <p class="modal-text">删除书签「{{ item?.title || item?.url }}」？</p>
+        <p class="modal-text">{{ $t('bookmark.deleteConfirm', { name: item?.title || item?.url }) }}</p>
         <label class="modal-check">
           <input v-model="rememberChoice" type="checkbox" />
-          下次不再提醒，直接删除
+          {{ $t('bookmark.skipConfirmLabel') }}
         </label>
         <div class="modal-actions">
-          <button type="button" class="modal-btn" @click="cancelDelete">取消</button>
-          <button type="button" class="modal-btn danger" @click="confirmDelete">删除</button>
+          <button type="button" class="modal-btn" @click="cancelDelete">{{ $t('common.cancel') }}</button>
+          <button type="button" class="modal-btn danger" @click="confirmDelete">{{ $t('common.delete') }}</button>
         </div>
       </div>
     </div>

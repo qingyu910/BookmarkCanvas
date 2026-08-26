@@ -9,11 +9,11 @@
     "noFallthroughCasesInSwitch": true,
     "jsx": "preserve",
     "lib": ["ES2021", "DOM", "DOM.Iterable"],
-    "types": ["chrome", "vite/client"],
+    "types": ["chrome"],
     "skipLibCheck": true,
     "esModuleInterop": true,
     "isolatedModules": true,
     "resolveJsonModule": true
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "tests/**/*.ts", "manifest.config.ts"]
+  "include": ["src/**/*.ts", "src/**/*.vue", "tests/**/*.ts"]
 }

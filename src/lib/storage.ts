@@ -8,6 +8,7 @@ const VIEWPORT_KEY = 'fb_viewport'
 const THEME_KEY = 'fb_theme'
 const SKIP_DELETE_CONFIRM_KEY = 'fb_skip_delete_confirm'
 const SIDEBAR_KEY = 'fb_sidebar'
+const LOCALE_KEY = 'fb_locale'
 
 export type Theme = 'light' | 'dark'
 
@@ -42,7 +43,7 @@ export const chromeStorage: StorageApi = {
       chrome.storage.local.get(key, (result) => {
         const err = chrome.runtime.lastError
         if (err) {
-          console.warn(`[FastBookmark] storage.get(${key}) 失败:`, err.message)
+          console.warn(`[BookmarkCanvas] storage.get(${key}) 失败:`, err.message)
           resolve(null)
           return
         }
@@ -55,7 +56,7 @@ export const chromeStorage: StorageApi = {
       chrome.storage.local.set({ [key]: value }, () => {
         const err = chrome.runtime.lastError
         if (err) {
-          console.warn(`[FastBookmark] storage.set(${key}) 失败:`, err.message)
+          console.warn(`[BookmarkCanvas] storage.set(${key}) 失败:`, err.message)
         }
         resolve()
       })
@@ -70,7 +71,7 @@ export async function readJson<T>(storage: StorageApi, key: string): Promise<T |
     if (raw == null) return null
     return raw as T
   } catch (e) {
-    console.warn(`[FastBookmark] 读取 ${key} 失败，降级内存态:`, e)
+    console.warn(`[BookmarkCanvas] 读取 ${key} 失败，降级内存态:`, e)
     return null
   }
 }
@@ -80,7 +81,7 @@ export async function writeJson(storage: StorageApi, key: string, value: unknown
     await storage.set(key, value)
     return true
   } catch (e) {
-    console.warn(`[FastBookmark] 写入 ${key} 失败，降级内存态:`, e)
+    console.warn(`[BookmarkCanvas] 写入 ${key} 失败，降级内存态:`, e)
     return false
   }
 }
@@ -91,4 +92,5 @@ export const StorageKeys = {
   THEME_KEY,
   SKIP_DELETE_CONFIRM_KEY,
   SIDEBAR_KEY,
+  LOCALE_KEY,
 } as const

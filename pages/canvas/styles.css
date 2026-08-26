@@ -20,6 +20,9 @@
   --ghost-text: #ffffff;
   --ok: #16a34a;
   --bad: #dc2626;
+  --danger: #c81e1e;
+  --danger-hover: #b91c1c;
+  --redirect: #f59e0b;
 }
 
 [data-theme='dark'] {
@@ -40,6 +43,9 @@
   --ghost-text: #e6e9ec;
   --ok: #22c55e;
   --bad: #ef4444;
+  --danger: #b91c1c;
+  --danger-hover: #a01717;
+  --redirect: #f59e0b;
 }
 
 body {
@@ -290,7 +296,7 @@ body {
 }
 /* 重定向/域名重映射图标：醒目色 */
 .fb-table .row[data-status='reachable'] .check[data-redirect] {
-  color: #f59e0b;
+  color: var(--redirect);
 }
 .fb-table .row .edit-fields {
   flex: 1;
@@ -389,6 +395,57 @@ body {
   color: var(--text-dim);
 }
 
+/* ---- 语言选择器 ---- */
+.lang-picker {
+  position: relative;
+  display: flex;
+}
+/* 与左侧按钮组的视觉分隔 */
+.lang-picker .lang-btn {
+  position: relative;
+  margin-left: 2px;
+}
+.lang-picker .lang-btn::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--border);
+}
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 110;
+  min-width: 120px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px var(--shadow-strong);
+}
+.lang-menu .lang-item {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+.lang-menu .lang-item:hover {
+  background: var(--hover);
+}
+.lang-menu .lang-item.active {
+  font-weight: 600;
+  color: var(--accent);
+}
+
 /* ---- 删除确认弹窗 ---- */
 .modal-mask {
   position: fixed;
@@ -440,11 +497,11 @@ body {
 }
 .modal-btn.danger {
   border-color: transparent;
-  background: #c81e1e;
+  background: var(--danger);
   color: #fff;
 }
 .modal-btn.danger:hover {
-  background: #b91c1c;
+  background: var(--danger-hover);
 }
 
 /* ---- ToastHost ---- */
@@ -604,6 +661,9 @@ body {
   font-size: 10px;
   transition: transform 0.12s ease;
   cursor: pointer;
+  border: none;
+  background: transparent;
+  padding: 0;
   border-radius: 3px;
 }
 .chevron:hover {

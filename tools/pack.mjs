@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // tools/pack.mjs
-// FastBookmark 打包脚本：校验 -> build -> 校验产物 -> 生成 Chrome Web Store 上传 zip
+// BookmarkCanvas 打包脚本：校验 -> build -> 校验产物 -> 生成 Chrome Web Store 上传 zip
 // 用法：npm run pack
 // 校验项（任一失败以非零码退出）：
 //   1) package.json 与 manifest.json 的 version 一致
@@ -59,8 +59,10 @@ function validateSourceManifest(pkg, manifest) {
 // ---- build ----
 function runBuild() {
   info('执行 npm run build ...');
-  // 用 argv 数组而非 shell 字符串，避免命令注入风险
-  const r = spawnSync('npm', ['run', 'build'], { cwd: root, stdio: 'inherit', shell: true });
+  // 用 shell 执行单条命令字符串（不传 args 数组，避开 DEP0190「args 未转义」告警）；
+  // 命令为固定字面量，无注入面。Windows 下经 cmd.exe 解析 npm.cmd，
+  // 避免 CreateProcess 直接执行 .cmd 批处理返回 EINVAL。
+  const r = spawnSync('npm run build', [], { cwd: root, stdio: 'inherit', shell: true });
   if (r.status !== 0 || r.error) {
     fail(`npm run build 失败${r.error ? '：' + r.error.message : '，已中止打包'}`);
   }
@@ -191,7 +193,7 @@ runBuild();
 info('校验构建产物...');
 validateBuildOutput();
 
-const outZip = join(root, `fastbookmark-${pkg.version}.zip`);
+const outZip = join(root, `bookmarkcanvas-${pkg.version}.zip`);
 info(`打包 -> ${relative(root, outZip)}`);
 const { fileCount, bytes } = packZip(outZip);
 info(`完成：${fileCount} 个文件，${(bytes / 1024).toFixed(1)} KB`);

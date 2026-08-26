@@ -13,8 +13,6 @@ export const usePositionsStore = defineStore('positions', {
   state: () => ({
     positions: {} as PositionMap,
     loaded: false,
-    /** 写入失败后置 true：仅内存态（G3） */
-    memoryOnly: false,
     _saveTimer: null as ReturnType<typeof setTimeout> | null,
   }),
 
@@ -33,6 +31,8 @@ export const usePositionsStore = defineStore('positions', {
      */
     syncToLiveDirs() {
       const bookmarks = useBookmarksStore()
+      // 依赖书签树就绪；未就绪时不应清空既有位置（防新入口误调）
+      if (!bookmarks.loaded) return
       const liveIds = new Set(bookmarks.directoryIds)
       if (!liveIds.size) {
         this.positions = {}
@@ -90,9 +90,9 @@ export const usePositionsStore = defineStore('positions', {
       }, SAVE_DEBOUNCE_MS)
     },
 
+    /** 写入失败由 writeJson 内部 console.warn 降级（G3，与 viewport/theme 等一致） */
     async save() {
-      const ok = await writeJson(chromeStorage, StorageKeys.POSITIONS_KEY, this.positions)
-      if (!ok) this.memoryOnly = true
+      void writeJson(chromeStorage, StorageKeys.POSITIONS_KEY, this.positions)
     },
   },
 })

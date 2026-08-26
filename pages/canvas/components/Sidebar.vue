@@ -100,21 +100,21 @@ const dropLineTop = computed(() => {
   <aside class="sidebar" :class="{ collapsed: sidebar.collapsed, 'dnd-active': dndActive }" :style="{ width: sidebar.collapsed ? undefined : `${sidebar.width}px` }">
     <template v-if="!sidebar.collapsed">
       <div class="sidebar-head">
-        <span class="sidebar-title">书签树</span>
+        <span class="sidebar-title">{{ $t('sidebar.title') }}</span>
         <div class="sidebar-tools">
-          <button type="button" class="sidebar-tool-btn" title="全部折叠" :disabled="!collapsibleDirIds.length" @click="collapseAllDirs"><FontAwesomeIcon :icon="ICONS.COLLAPSE_ALL" /></button>
-          <button type="button" class="sidebar-tool-btn" title="全部展开" :disabled="!hasCollapsedDir" @click="expandAllDirs"><FontAwesomeIcon :icon="ICONS.EXPAND_ALL" /></button>
-          <button type="button" class="collapse-btn" title="折叠侧边栏" @click="sidebar.toggleCollapse"><FontAwesomeIcon :icon="ICONS.SIDEBAR_HIDE" /></button>
+          <button type="button" class="sidebar-tool-btn" :title="$t('sidebar.collapseAll')" :disabled="!collapsibleDirIds.length" @click="collapseAllDirs"><FontAwesomeIcon :icon="ICONS.COLLAPSE_ALL" /></button>
+          <button type="button" class="sidebar-tool-btn" :title="$t('sidebar.expandAll')" :disabled="!hasCollapsedDir" @click="expandAllDirs"><FontAwesomeIcon :icon="ICONS.EXPAND_ALL" /></button>
+          <button type="button" class="collapse-btn" :title="$t('sidebar.collapseSidebar')" @click="sidebar.toggleCollapse"><FontAwesomeIcon :icon="ICONS.SIDEBAR_HIDE" /></button>
         </div>
       </div>
-      <div class="sidebar-body">
+      <div class="sidebar-body" role="tree" :aria-label="$t('sidebar.title')">
         <SidebarTreeNode v-for="id in topDirIds" :key="id" :dir-id="id" :depth="0" />
-        <p v-if="!topDirIds.length" class="sidebar-empty">无书签数据</p>
+        <p v-if="!topDirIds.length" class="sidebar-empty">{{ $t('sidebar.noData') }}</p>
       </div>
     </template>
 
     <!-- 折叠态：仅一个展开按钮 -->
-    <button v-else type="button" class="expand-btn" title="展开侧边栏" @click="sidebar.toggleCollapse"><FontAwesomeIcon :icon="ICONS.SIDEBAR_SHOW" /></button>
+    <button v-else type="button" class="expand-btn" :title="$t('sidebar.expandSidebar')" @click="sidebar.toggleCollapse"><FontAwesomeIcon :icon="ICONS.SIDEBAR_SHOW" /></button>
 
     <!-- 分隔条（折叠态不显示） -->
     <div

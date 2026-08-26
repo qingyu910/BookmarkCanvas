@@ -5,13 +5,16 @@
 import { computed, onMounted, ref } from 'vue'
 import { useBookmarksStore } from '../stores/bookmarks'
 import { useThemeStore } from '../stores/theme'
+import { useLocaleStore } from '../stores/locale'
 
 const bookmarks = useBookmarksStore()
 const theme = useThemeStore()
+const locale = useLocaleStore()
 const loading = ref(true)
 
 onMounted(async () => {
   void theme.init()
+  void locale.init()
   await bookmarks.load()
   loading.value = false
 })
@@ -27,14 +30,14 @@ function openCanvas() {
 
 <template>
   <div class="popup">
-    <h1 class="title">FastBookmark</h1>
+    <h1 class="title">BookmarkCanvas</h1>
     <p class="count" :data-loading="loading">
-      <template v-if="loading">书签读取中…</template>
-      <template v-else-if="unavailable">书签 API 不可用（请检查扩展权限）</template>
-      <template v-else>共 {{ total }} 条书签</template>
+      <template v-if="loading">{{ $t('popup.loadingBookmarks') }}</template>
+      <template v-else-if="unavailable">{{ $t('popup.apiUnavailable') }}</template>
+      <template v-else>{{ $t('popup.bookmarkCount', { count: total }) }}</template>
     </p>
     <button class="open" type="button" :disabled="unavailable" @click="openCanvas">
-      打开书签画布
+      {{ $t('popup.openCanvas') }}
     </button>
   </div>
 </template>

@@ -188,12 +188,5 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
     zoomStep,
     centerOn,
     toContent,
-    /** 拖空白平移事件透传给宿主元素绑定（由 Stage 直接绑定，见 CanvasStage） */
-    panHandlers: {
-      onPointerdown: onPanStart,
-      onPointermove: onPanMove,
-      onPointerup: onPanEnd,
-      onPointercancel: onPanEnd,
-    },
   }
 }

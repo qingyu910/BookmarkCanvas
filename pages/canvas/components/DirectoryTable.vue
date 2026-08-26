@@ -4,6 +4,7 @@
  * 表头操作：批量检测连通性 / 重命名目录 / 删除目录（空目录免确认）。
  */
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useConnectivityStore } from '../../../src/stores/connectivity'
 import { useToastStore } from '../../../src/stores/toast'
@@ -42,6 +43,7 @@ const bookmarks = useBookmarksStore()
 const connectivity = useConnectivityStore()
 const toast = useToastStore()
 const positions = usePositionsStore()
+const { t } = useI18n()
 
 const dir = computed(() => bookmarks.directory(props.dirId))
 const bookmarkIds = computed(() => bookmarks.childBookmarks(props.dirId))
@@ -73,13 +75,16 @@ async function checkAll() {
     .map((id) => bookmarks.bookmark(id)?.url)
     .filter((u): u is string => !!u)
   if (!urls.length) {
-    toast.show('该目录没有可直接检测的书签', 'info')
+    toast.show(t('conn.checkNoBookmarks'), 'info')
     return
   }
   batchChecking.value = true
   const res = await connectivity.checkBatch(urls)
   batchChecking.value = false
-  toast.show(`检测完成：${res.total} 项，可达 ${res.reachable}，不可达 ${res.unreachable}`, 'info')
+  toast.show(
+    t('conn.checkResult', { total: res.total, reachable: res.reachable, unreachable: res.unreachable }),
+    'info',
+  )
 }
 
 // ---- 重命名目录 ----
@@ -155,13 +160,13 @@ function performDelete() {
           @keydown.esc="cancelName"
           @blur="saveName"
         />
-        <span v-else class="title" :title="dir?.title">{{ dir?.title || '（未命名）' }}</span>
+        <span v-else class="title" :title="dir?.title">{{ dir?.title || $t('common.untitled') }}</span>
         <span class="header-actions" @pointerdown.stop>
-          <button type="button" :title="batchChecking ? '正在检测…' : '批量检测连通性'" class="hbtn" @click="checkAll">
+          <button type="button" :title="batchChecking ? $t('conn.batchChecking') : $t('conn.batchCheck')" class="hbtn" @click="checkAll">
             <span :class="{ spin: batchChecking }"><FontAwesomeIcon :icon="batchChecking ? ICONS.STATUS_CHECKING : ICONS.CHECK_ALL" /></span>
           </button>
-          <button v-if="!isRoot" type="button" title="重命名目录" class="hbtn" @click="startEditName"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
-          <button v-if="!isRoot" type="button" title="删除目录" class="hbtn" @click="onRequestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
+          <button v-if="!isRoot" type="button" :title="$t('common.rename')" class="hbtn" @click="startEditName"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
+          <button v-if="!isRoot" type="button" :title="$t('common.delete')" class="hbtn" @click="onRequestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
         </span>
       </div>
       <span class="path" :title="dir?.path">{{ dir?.path || '—' }}</span>
@@ -185,7 +190,7 @@ function performDelete() {
         :dir-id="id"
         @click="emit('navigate', id)"
       />
-      <div v-if="!bookmarkIds.length && !subdirIds.length" class="empty-row">（空目录）</div>
+      <div v-if="!bookmarkIds.length && !subdirIds.length" class="empty-row">{{ $t('dir.empty') }}</div>
     </div>
 
     <!-- 插入线（C2） -->
@@ -200,11 +205,11 @@ function performDelete() {
       <div v-if="deleteConfirmVisible" class="modal-mask" @click="deleteConfirmVisible = false">
         <div class="modal" @click.stop>
           <p class="modal-text">
-            删除目录「{{ dir?.title }}」？目录内 {{ bookmarkIds.length + subdirIds.length }} 项内容将一并删除。
+            {{ $t('dir.deleteConfirm', { name: dir?.title, count: bookmarkIds.length + subdirIds.length }) }}
           </p>
           <div class="modal-actions">
-            <button type="button" class="modal-btn" @click="deleteConfirmVisible = false">取消</button>
-            <button type="button" class="modal-btn danger" @click="performDelete">删除</button>
+            <button type="button" class="modal-btn" @click="deleteConfirmVisible = false">{{ $t('common.cancel') }}</button>
+            <button type="button" class="modal-btn danger" @click="performDelete">{{ $t('common.delete') }}</button>
           </div>
         </div>
       </div>

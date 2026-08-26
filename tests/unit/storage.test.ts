@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { readJson, writeJson, type StorageApi } from '../../src/lib/storage'
 
 function okStorage(initial: Record<string, unknown> = {}): StorageApi {
@@ -26,6 +26,10 @@ function brokenStorage(): StorageApi {
 
 beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 describe('storage 读写（F2/F3/G3）', () => {

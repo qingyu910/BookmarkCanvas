@@ -1,6 +1,6 @@
-# FastBookmark 需求列表(v1)
+# BookmarkCanvas 需求列表(v1)
 
-> 整理自《2026-08-24 FastBookmark 设计规格》,按功能域分组,编号可作对照实现的 checklist。
+> 整理自《2026-08-24 BookmarkCanvas 设计规格》,按功能域分组,编号可作对照实现的 checklist。
 > 状态:已批准,实现进行中(截至 2026-08-24 已到任务 13/14)。
 
 ## A. 入口与画布

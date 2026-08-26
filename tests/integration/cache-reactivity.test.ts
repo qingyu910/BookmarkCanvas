@@ -1,3 +1,7 @@
+/**
+ * 集成测试：ConnectivityCache 在 Pinia 中的响应式（需 vue + pinia 运行时，
+ * 非 lib 纯逻辑，故置于 tests/integration/ 而非 tests/unit/）。
+ */
 import { describe, expect, it } from 'vitest'
 import { computed, effect, nextTick } from 'vue'
 import { createPinia, defineStore, setActivePinia } from 'pinia'

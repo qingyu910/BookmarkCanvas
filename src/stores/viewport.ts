@@ -46,6 +46,8 @@ export const useViewportStore = defineStore('viewport', {
     /** 适应内容：包围盒铺满视口（A5） */
     fitToContent(viewportWidth: number, viewportHeight: number) {
       const positions = usePositionsStore()
+      // 位置未就绪时不应复位视口（防新入口误调）
+      if (!positions.loaded) return
       const box = boundingBox(positions.positions)
       if (!box) {
         this.reset()
