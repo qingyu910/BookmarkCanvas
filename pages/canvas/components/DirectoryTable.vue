@@ -82,7 +82,7 @@ async function checkAll() {
   const res = await connectivity.checkBatch(urls)
   batchChecking.value = false
   toast.show(
-    t('conn.checkResult', { total: res.total, reachable: res.reachable, unreachable: res.unreachable }),
+    t('conn.checkResult', { total: res.total, reachable: res.reachable, unreachable: res.unreachable, uncertain: res.uncertain }),
     'info',
   )
 }

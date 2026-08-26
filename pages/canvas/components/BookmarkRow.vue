@@ -137,12 +137,13 @@ function confirmDelete() {
   performRemove(target.id)
 }
 
-/** 连通性四态图标映射（静态常量，无需每实例重建） */
+/** 连通性五态图标映射（静态常量，无需每实例重建） */
 const STATUS_ICON: Record<ConnStatus, IconDefinition> = {
   pending: ICONS.STATUS_PENDING,
   checking: ICONS.STATUS_CHECKING,
   reachable: ICONS.STATUS_REACHABLE,
   unreachable: ICONS.STATUS_UNREACHABLE,
+  uncertain: ICONS.STATUS_UNCERTAIN,
 }
 /** 连通性按钮最终图标：跳转用外链箭头、域名重映射用左右箭头 */
 const checkIcon = computed<IconDefinition>(() => {
@@ -159,6 +160,7 @@ const checkTitle = computed(() => {
   if (status.value === 'checking') return t('conn.checking')
   if (status.value === 'pending') return t('conn.check')
   if (status.value === 'unreachable') return t('conn.unreachable')
+  if (status.value === 'uncertain') return t('conn.uncertain')
   const r = redirectInfo.value
   if (r) return t('conn.reachableRedirect', { url: r.finalUrl })
   return t('conn.reachable')

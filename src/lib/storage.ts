@@ -9,6 +9,8 @@ const THEME_KEY = 'fb_theme'
 const SKIP_DELETE_CONFIRM_KEY = 'fb_skip_delete_confirm'
 const SIDEBAR_KEY = 'fb_sidebar'
 const LOCALE_KEY = 'fb_locale'
+const TRASH_KEY = 'fb_trash'
+const TRASH_TTL_KEY = 'fb_trash_ttl'
 
 export type Theme = 'light' | 'dark'
 
@@ -93,4 +95,6 @@ export const StorageKeys = {
   SKIP_DELETE_CONFIRM_KEY,
   SIDEBAR_KEY,
   LOCALE_KEY,
+  TRASH_KEY,
+  TRASH_TTL_KEY,
 } as const

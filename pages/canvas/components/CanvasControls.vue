@@ -7,7 +7,7 @@ import { ICONS } from '../../../src/lib/icons'
 import { useLocaleStore } from '../../../src/stores/locale'
 import { LOCALE_LABELS, SUPPORTED_LOCALES } from '../../../src/i18n'
 
-defineProps<{ scale: number; theme: 'light' | 'dark'; skipDeleteConfirm: boolean }>()
+defineProps<{ scale: number; theme: 'light' | 'dark'; skipDeleteConfirm: boolean; trashCount: number }>()
 defineEmits<{
   'zoom-in': []
   'zoom-out': []
@@ -17,6 +17,7 @@ defineEmits<{
   relayout: []
   shuffle: []
   'toggle-delete-confirm': []
+  'open-trash': []
 }>()
 
 const locale = useLocaleStore()
@@ -68,6 +69,17 @@ onBeforeUnmount(() => {
     </button>
     <button type="button" :title="theme === 'dark' ? $t('controls.themeDay') : $t('controls.themeNight')" @click="$emit('toggle-theme')">
       <FontAwesomeIcon :icon="theme === 'dark' ? ICONS.THEME_LIGHT : ICONS.THEME_DARK" />
+    </button>
+
+    <!-- 回收站入口 -->
+    <button
+      type="button"
+      class="trash-entry"
+      :title="$t('trash.open')"
+      @click="$emit('open-trash')"
+    >
+      <FontAwesomeIcon :icon="ICONS.TRASH" />
+      <span v-if="trashCount > 0" class="trash-badge">{{ trashCount > 99 ? '99+' : trashCount }}</span>
     </button>
 
     <!-- 语言选择器 -->

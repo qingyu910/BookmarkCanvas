@@ -35,18 +35,20 @@ export const useConnectivityStore = defineStore('connectivity', {
      * 批量检测（表头按钮触发，非后台轮询）：同一表内所有直接书签。
      * 复用 cache 的 in-flight 去重，重复点击安全。
      */
-    async checkBatch(urls: string[]): Promise<{ total: number; reachable: number; unreachable: number }> {
+    async checkBatch(urls: string[]): Promise<{ total: number; reachable: number; unreachable: number; uncertain: number }> {
       const unique = [...new Set(urls)]
       let reachable = 0
       let unreachable = 0
+      let uncertain = 0
       await Promise.all(
         unique.map(async (u) => {
           const r = await this.check(u)
-          if (r.reachable) reachable++
+          if (r.uncertain) uncertain++
+          else if (r.reachable) reachable++
           else unreachable++
         }),
       )
-      return { total: unique.length, reachable, unreachable }
+      return { total: unique.length, reachable, unreachable, uncertain }
     },
 
     /** 会话内缓存命中时直接返回，不发请求 */

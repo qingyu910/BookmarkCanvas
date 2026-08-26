@@ -13,11 +13,13 @@ import { useViewportStore } from '../../../src/stores/viewport'
 import { useThemeStore } from '../../../src/stores/theme'
 import { useSettingsStore } from '../../../src/stores/settings'
 import { useSidebarStore } from '../../../src/stores/sidebar'
+import { useTrashStore } from '../../../src/stores/trash'
 import { TABLE_WIDTH, TABLE_HEIGHT, columnLayout, randomLayout } from '../../../src/lib/layout'
 import DirectoryTable from './DirectoryTable.vue'
 import CanvasControls from './CanvasControls.vue'
 import ToastHost from './ToastHost.vue'
 import Sidebar from './Sidebar.vue'
+import TrashView from './TrashView.vue'
 
 const bookmarks = useBookmarksStore()
 const positions = usePositionsStore()
@@ -25,6 +27,9 @@ const viewport = useViewportStore()
 const theme = useThemeStore()
 const settings = useSettingsStore()
 const sidebar = useSidebarStore()
+const trash = useTrashStore()
+
+const trashOpen = ref(false)
 
 const rootEl = ref<HTMLElement | null>(null)
 const transform = useCanvasTransform(() => rootEl.value)
@@ -196,6 +201,7 @@ function onLocateBookmark(id: string) {
         :scale="transform.state.scale"
         :theme="theme.theme"
         :skip-delete-confirm="settings.skipDeleteConfirm"
+        :trash-count="trash.count"
         @zoom-in="() => transform.zoomStep(1.2)"
         @zoom-out="() => transform.zoomStep(1 / 1.2)"
         @reset="resetView"
@@ -204,6 +210,7 @@ function onLocateBookmark(id: string) {
         @relayout="relayout"
         @shuffle="shuffle"
         @toggle-delete-confirm="settings.toggleDeleteConfirm"
+        @open-trash="trashOpen = true"
       />
 
       <!-- 拖拽幽灵（C2）：行样式的拖拽副本，跟随光标（屏幕坐标） -->
@@ -214,5 +221,8 @@ function onLocateBookmark(id: string) {
 
       <ToastHost />
     </div>
+
+    <!-- 回收站全屏覆盖视图（不跳转、不离开画布） -->
+    <TrashView v-if="trashOpen" @close="trashOpen = false" />
   </div>
 </template>

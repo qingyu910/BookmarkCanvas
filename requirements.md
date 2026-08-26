@@ -33,13 +33,18 @@
 - **D1** 逐条按点击触发,不做后台批量探测
 - **D2** background 执行:`HEAD` fetch(~8s 超时)失败/非 2xx 回退 `GET`,redirect: follow
 - **D3** 判定:2xx/3xx -> 可达;4xx/5xx/超时/网络错 -> 不可达
-- **D4** 状态四态图标:pending(灰)/ checking(转圈)/ reachable(绿)/ unreachable(红)
+- **D4** 状态五态图标:pending(灰)/ checking(转圈)/ reachable(绿)/ unreachable(红)/ uncertain(橙·盾牌)
 - **D5** 结果按 URL 会话内缓存(`Map`),不持久化,重开画布重新检测
+- **D6** 疑似 WAF 受限:HEAD/GET 均失败后,若最后一次响应为 403/503 且响应头 `server` 命中已知 WAF(cloudflare/akamai/incapsula 等),判为 uncertain 而非死链;fetch 不执行 JS challenge,浏览器访问可能正常
 
 ## E. 删除
 
 - **E1** 每行删除按钮,`confirm` 二次确认后调 `chrome.bookmarks.remove`
 - **E2** 仅支持删除书签节点(非文件夹);`onRemoved` 回包对账,幂等
+- **E3** 回收站：经画布删除的书签/目录子树先序列化快照存 `fb_trash`，再走原 remove/removeTree；capture 失败降级直删，删除回滚时撤销 capture
+- **E4** 恢复：按 DFS 用 `chrome.bookmarks.create` 重建子树（拿新 id）；原父目录仍存在则恢复到原位置，否则 fallback 到根书签栏；`onCreated` 幂等对账
+- **E5** 彻底删除/清空仅动 `fb_trash`（chrome 树早已真删），带二次确认；仅画布内删除可恢复
+- **E6** 回收站 UI 为画布内全屏覆盖视图（不跳转）；TTL 可配置（默认 7 天，预设 7/30/60/90/自定义/永不过期），加载即清理过期 + 容量 LRU 淘汰（上限 500 条）
 
 ## F. 数据与持久化
 

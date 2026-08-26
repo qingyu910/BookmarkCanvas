@@ -21,10 +21,13 @@ const EXPECTED_KEYS = [
   'STATUS_CHECKING',
   'STATUS_REACHABLE',
   'STATUS_UNREACHABLE',
+  'STATUS_UNCERTAIN',
   'STATUS_REDIRECT',
   'STATUS_REMAP',
   'SAVE',
   'CANCEL',
+  'TRASH',
+  'RESTORE',
   'CHEVRON_RIGHT',
   'COLLAPSE_ALL',
   'EXPAND_ALL',
@@ -35,7 +38,7 @@ const EXPECTED_KEYS = [
 ] as const
 
 describe('ICONS 常量表', () => {
-  it('包含全部 29 个槽位，无多余键', () => {
+  it('包含全部 32 个槽位，无多余键', () => {
     expect(Object.keys(ICONS).sort()).toEqual([...EXPECTED_KEYS].sort())
   })
 

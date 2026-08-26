@@ -7,8 +7,10 @@
 
 import { defineStore } from 'pinia'
 import { flattenTree, rootIdOf, type BookmarkNode, type BookmarkTree } from '../lib/tree'
+import { serializeSubtree } from '../lib/trash'
 import i18n from '../i18n'
 import { useToastStore } from './toast'
+import { useTrashStore } from './trash'
 
 const emptyTree = (): BookmarkTree => ({
   nodes: {},
@@ -279,7 +281,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
       }
     },
 
-    /** 删除书签（E1） */
+    /** 删除书签（E1）。删除前旁路 capture 到回收站（失败降级直删，不阻塞）；回滚时撤销 */
     async deleteBookmark(id: string): Promise<boolean> {
       const node = this.tree.nodes[id]
       if (!node || node.url == null || node.parentId == null) return false
@@ -289,6 +291,17 @@ export const useBookmarksStore = defineStore('bookmarks', {
         title: node.title,
         url: node.url,
       }
+      // 回收站快照（旁路；失败不阻塞删除）
+      let trashId: string | null = null
+      try {
+        trashId = useTrashStore().capture({
+          originParentId: node.parentId,
+          originIndex: snapshot.index,
+          subtree: { title: node.title, url: node.url },
+        })
+      } catch (e) {
+        console.warn('[BookmarkCanvas] 回收站捕获失败，降级直删:', e)
+      }
       this.detachNode(id)
       delete this.tree.nodes[id]
       try {
@@ -297,6 +310,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
         return true
       } catch (e) {
         console.warn('[BookmarkCanvas] 删除书签失败，回滚:', e)
+        if (trashId) useTrashStore().revoke(trashId)
         this.tree.nodes[id] = {
           id,
           parentId: snapshot.parentId,
@@ -311,13 +325,28 @@ export const useBookmarksStore = defineStore('bookmarks', {
       }
     },
 
-    /** 删除目录（含子孙，E 域）；失败时恢复整棵子树 */
+    /** 删除目录（含子孙，E 域）；失败时恢复整棵子树。删除前旁路 capture 到回收站 */
     async deleteDirectory(id: string): Promise<boolean> {
       const node = this.tree.nodes[id]
       if (!node || node.url != null || node.parentId == null) return false // 根目录不可删除
       const parentId = node.parentId
       const fromIndex = (this.tree.childIds[parentId] ?? []).indexOf(id)
       const title = node.title
+
+      // 回收站快照（旁路；失败不阻塞删除）。须在乐观删除前序列化，此时子树完整。
+      let trashId: string | null = null
+      try {
+        const subtree = serializeSubtree(this.tree, id)
+        if (subtree) {
+          trashId = useTrashStore().capture({
+            originParentId: parentId,
+            originIndex: fromIndex,
+            subtree,
+          })
+        }
+      } catch (e) {
+        console.warn('[BookmarkCanvas] 回收站捕获失败，降级直删:', e)
+      }
 
       // 快照子树（供失败回滚）
       const subtreeIds: string[] = []
@@ -349,6 +378,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
         return true
       } catch (e) {
         console.warn('[BookmarkCanvas] 删除目录失败，回滚:', e)
+        if (trashId) useTrashStore().revoke(trashId)
         for (const cur of subtreeIds) {
           if (nodesSnap[cur]) this.tree.nodes[cur] = { ...nodesSnap[cur] }
           if (childIdsSnap[cur]) this.tree.childIds[cur] = [...childIdsSnap[cur]]

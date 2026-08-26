@@ -27,8 +27,11 @@ import {
   faMagnifyingGlassPlus,
   faMoon,
   faPencil,
+  faRecycle,
   faRightLeft,
+  faRotateLeft,
   faShuffle,
+  faShieldHalved,
   faSpinner,
   faSun,
   faTableCellsLarge,
@@ -55,10 +58,13 @@ export const ICONS = {
   STATUS_CHECKING: faSpinner,
   STATUS_REACHABLE: faCircleCheck,
   STATUS_UNREACHABLE: faCircleXmark,
+  STATUS_UNCERTAIN: faShieldHalved, // 疑似 WAF 受限（浏览器访问可能正常）
   STATUS_REDIRECT: faArrowUpRightFromSquare,
   STATUS_REMAP: faRightLeft,
   SAVE: faCheck,
   CANCEL: faXmark,
+  TRASH: faRecycle, // 回收站入口
+  RESTORE: faRotateLeft, // 恢复
   CHEVRON_RIGHT: faChevronRight,
   COLLAPSE_ALL: faAnglesUp, // 侧边栏：全部折叠
   EXPAND_ALL: faAnglesDown, // 侧边栏：全部展开
