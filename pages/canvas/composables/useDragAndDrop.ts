@@ -96,7 +96,7 @@ export function useDragAndDrop(opts: {
       press.started = true
       dragging.value = press.state
       if (press.state.kind === 'row') {
-        // 撑开侧边栏落点槽，使行拖拽可命中树（externalActive 计入 dnd-active）
+        // 计入侧边栏拖拽态（externalActive -> dnd-active）；命中走 useSidebarDrag 按行 rect 半区换算
         if (sidebarDrag) sidebarDrag.externalActive.value = true
         const item = bookmarks.bookmark(press.state.bookmarkId)
         ghost.value = {
@@ -125,6 +125,7 @@ export function useDragAndDrop(opts: {
       const source: SidebarDragSource = { kind: 'bookmark', id: press.state.bookmarkId }
       const sbTarget = sidebarDrag.hitTest(e.clientX, e.clientY, source)
       sidebarDrag.dropTarget.value = sbTarget
+      sidebarDrag.notifyHover(sbTarget)
       if (sbTarget) {
         dropTarget.value = null
         return
@@ -198,6 +199,7 @@ export function useDragAndDrop(opts: {
     if (sidebarDrag) {
       sidebarDrag.externalActive.value = false
       sidebarDrag.dropTarget.value = null
+      sidebarDrag.notifyHover(null)
     }
     press.state = null
     press.started = false
@@ -210,6 +212,7 @@ export function useDragAndDrop(opts: {
     if (sidebarDrag) {
       sidebarDrag.externalActive.value = false
       sidebarDrag.dropTarget.value = null
+      sidebarDrag.notifyHover(null)
     }
     press.state = null
     press.started = false

@@ -795,22 +795,7 @@ body {
   opacity: 0.4;
 }
 
-/* 拖拽落点槽：默认零高，拖拽中撑开为可命中带 */
-.tree-slot {
-  height: 0;
-  pointer-events: none;
-}
-.sidebar.dnd-active .tree-slot {
-  height: 7px;
-  pointer-events: auto;
-}
-.sidebar.dnd-active .tree-slot.active {
-  height: 7px;
-  background: linear-gradient(90deg, var(--accent), rgba(59, 130, 246, 0.4));
-  border-radius: 2px;
-}
-
-/* 插入线（fixed，覆盖在树上） */
+/* 插入线（fixed，覆盖在树上；命中带不占文档流，树高度恒定不跳动） */
 .sidebar-drop-line {
   position: fixed;
   height: 2px;

@@ -24,13 +24,11 @@ const purgeTarget = ref<{ kind: 'single' | 'batch' | 'all'; name?: string; ids?:
 const customTtl = ref('')
 const customTtlOpen = ref(false)
 
-const now = Date.now()
-
 /** 距过期剩余天数（ Infinity = 永不过期；<=0 表示今日清理） */
 function expiresIn(entryId: string): number | null {
   const e = trash.entries.find((x) => x.id === entryId)
   if (!e) return null
-  return daysUntilExpiry(e, trash.ttlDays, now)
+  return daysUntilExpiry(e, trash.ttlDays, Date.now())
 }
 
 /** 原位置路径：原父目录仍存在时返回其完整路径，否则 null（originGone） */
@@ -131,7 +129,7 @@ const purgeConfirmText = computed(() => {
   if (!t) return ''
   if (t.kind === 'single') return i18n.global.t('trash.purgeConfirm', { name: t.name })
   if (t.kind === 'all') return i18n.global.t('trash.clearAllConfirm')
-  return i18n.global.t('trash.clearAllConfirm')
+  return i18n.global.t('trash.purgeBatchConfirm', { count: t.ids?.length ?? 0 })
 })
 
 function confirmPurge() {

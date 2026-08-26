@@ -202,26 +202,9 @@ function leafUrl(i: number): string {
   return bookmarks.bookmark(bookmarkIds.value[i])?.url ?? ''
 }
 
-// ---- 落点槽（书签在前、子目录在后；槽 = 在该显示位置插入）----
-// 显示顺序：bookmarks[0..B-1] + subdirs[0..S-1]，共 B+S+1 个槽。
-// 槽的 data-slot-index 为统一 childIds 位置：「插到第 p 个显示子项之前」
-// = 该子项在 childIds 中的下标；末尾槽 = childIds.length（即 chrome API index 语义）。
-const slots = computed<number[]>(() => {
-  const mixed = bookmarks.rawChildren(props.dirId)
-  const posOf = new Map(mixed.map((id, i) => [id, i] as const))
-  const display = [...bookmarkIds.value, ...subdirIds.value]
-  const out: number[] = []
-  for (let p = 0; p <= display.length; p++) {
-    out.push(p < display.length ? (posOf.get(display[p]) ?? mixed.length) : mixed.length)
-  }
-  return out
-})
-
-/** 该槽是否当前命中 */
-function slotActive(index: number): boolean {
-  const t = ctx.drag.dropTarget.value
-  return !!t && t.kind === 'slot' && t.parentId === props.dirId && t.index === index
-}
+// ---- 子项显示顺序（书签在前、子目录在后，B2）----
+// 拖拽落点不再用独立槽元素，改由 useSidebarDrag 按行 rect 半区换算（见该 composable）。
+const displayIds = computed<string[]>(() => [...bookmarkIds.value, ...subdirIds.value])
 </script>
 
 <template>
@@ -245,7 +228,7 @@ function slotActive(index: number): boolean {
         class="chevron"
         :class="{ expanded, empty: !hasChildren }"
         :disabled="!hasChildren"
-        :aria-label="$t('sidebar.collapseAll')"
+        :aria-label="expanded ? $t('sidebar.collapseDir') : $t('sidebar.expandDir')"
         @pointerdown.stop
         @click="toggleExpand"
       >
@@ -270,47 +253,41 @@ function slotActive(index: number): boolean {
       </span>
     </div>
 
-    <!-- 子项（展开时） -->
+    <!-- 子项（展开时）：书签在前、子目录在后（B2）；拖拽落点按行 rect 半区命中 -->
     <div v-if="expanded" class="tree-children">
-      <template v-for="(slot, i) in slots" :key="`slot-${i}`">
+      <template v-for="(id, i) in displayIds" :key="id">
+        <!-- 书签行（前 bookmarkIds.length 个） -->
         <div
-          class="tree-slot"
-          :data-slot-parent="dirId"
-          :data-slot-index="slot"
-          :class="{ active: slotActive(slot) }"
+          v-if="i < bookmarkIds.length && bookmarks.bookmark(bookmarkIds[i])"
+          class="tree-leaf"
+          :data-leaf-id="bookmarkIds[i]"
+          :class="{ 'drag-source': isLeafDragSource(bookmarkIds[i]) }"
+          @click="onBookmarkClick(bookmarkIds[i])"
+          @dblclick="(e: MouseEvent) => startBookmarkEdit(e, bookmarkIds[i])"
+          @pointerdown="(e: PointerEvent) => onBookmarkPointerDown(e, bookmarkIds[i])"
+        >
+          <span class="leaf-icon"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></span>
+          <template v-if="bookmarkEditingId === bookmarkIds[i]">
+            <div class="leaf-edit" @pointerdown.stop @click.stop>
+              <input v-model="bmTitleDraft" class="tree-edit-input" :placeholder="$t('bookmark.titlePh')" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" />
+              <input v-model="bmUrlDraft" class="tree-edit-input" :placeholder="$t('bookmark.urlPh')" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" @blur="saveBookmarkEdit" />
+            </div>
+            <button type="button" class="nbtn ok-btn" :title="$t('common.save')" @pointerdown.stop @click.stop="saveBookmarkEdit"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
+            <button type="button" class="nbtn del-btn" :title="$t('common.cancel')" @pointerdown.stop @click.stop="cancelBookmarkEdit"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
+          </template>
+          <template v-else>
+            <span class="leaf-name" :title="leafUrl(i)">{{ leafLabel(i) }}</span>
+            <span class="node-actions" @pointerdown.stop @click.stop>
+              <button type="button" class="nbtn del-btn" :title="$t('common.delete')" @click="(e: MouseEvent) => onBookmarkDelete(e, bookmarkIds[i])"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
+            </span>
+          </template>
+        </div>
+        <!-- 子目录：递归（后 subdirIds.length 个） -->
+        <SidebarTreeNode
+          v-else-if="i >= bookmarkIds.length && i - bookmarkIds.length < subdirIds.length"
+          :dir-id="subdirIds[i - bookmarkIds.length]"
+          :depth="depth + 1"
         />
-        <!-- slot i 之后是第 i 个子项（若有） -->
-        <template v-if="i < bookmarkIds.length">
-          <!-- 书签行 -->
-          <div
-            v-if="bookmarks.bookmark(bookmarkIds[i])"
-            class="tree-leaf"
-            :class="{ 'drag-source': isLeafDragSource(bookmarkIds[i]) }"
-            @click="onBookmarkClick(bookmarkIds[i])"
-            @dblclick="(e: MouseEvent) => startBookmarkEdit(e, bookmarkIds[i])"
-            @pointerdown="(e: PointerEvent) => onBookmarkPointerDown(e, bookmarkIds[i])"
-          >
-            <span class="leaf-icon"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></span>
-            <template v-if="bookmarkEditingId === bookmarkIds[i]">
-              <div class="leaf-edit" @pointerdown.stop @click.stop>
-                <input v-model="bmTitleDraft" class="tree-edit-input" :placeholder="$t('bookmark.titlePh')" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" />
-                <input v-model="bmUrlDraft" class="tree-edit-input" :placeholder="$t('bookmark.urlPh')" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" @blur="saveBookmarkEdit" />
-              </div>
-              <button type="button" class="nbtn ok-btn" :title="$t('common.save')" @pointerdown.stop @click.stop="saveBookmarkEdit"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
-              <button type="button" class="nbtn del-btn" :title="$t('common.cancel')" @pointerdown.stop @click.stop="cancelBookmarkEdit"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
-            </template>
-            <template v-else>
-              <span class="leaf-name" :title="leafUrl(i)">{{ leafLabel(i) }}</span>
-              <span class="node-actions" @pointerdown.stop @click.stop>
-                <button type="button" class="nbtn del-btn" :title="$t('common.delete')" @click="(e: MouseEvent) => onBookmarkDelete(e, bookmarkIds[i])"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
-              </span>
-            </template>
-          </div>
-        </template>
-        <template v-else-if="i - bookmarkIds.length < subdirIds.length">
-          <!-- 子目录：递归 -->
-          <SidebarTreeNode :dir-id="subdirIds[i - bookmarkIds.length]" :depth="depth + 1" />
-        </template>
       </template>
     </div>
   </div>
