@@ -192,6 +192,7 @@ function onRowAuxClick(e: MouseEvent) {
     :class="{ 'being-dragged': dimmed, highlight }"
     :data-status="status"
     :data-row-index="rowIndex"
+    :data-child-id="bookmarkId"
     :title="hoverTitle"
     @pointerdown="(e) => emit('pointerdown', e)"
     @click="onRowClick"

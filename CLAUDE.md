@@ -52,7 +52,7 @@ npm run e2e          # Playwright 烟囱测试
 - 乐观更新 + 失败回滚：封装在 store 高层 action 内（`moveBookmark/moveDirectory/editBookmark/renameDirectory/deleteBookmark/deleteDirectory/createBookmark/createDirectory`），**组件只调 action，不直接碰 chrome.bookmarks.***；
 - 事件对账（`reconcile*`）：画布打开期间监听 `chrome.bookmarks.onCreated/onMoved/onRemoved/onChanged`，**以事件 payload 为准、幂等**。写新的变更逻辑时必须保证两条通道幂等不冲突。
 
-**拖拽提交**：`useDragAndDrop.commitRowMove` / `useSidebarDrag.commit` 只负责把显示落点换算为统一 childIds 位置（store 提供 `bookmarkSlotToApiIndex`/`rawChildren` 辅助），再委托 `moveBookmark/moveDirectory`。同目录后移时目标 index 减一的修正在 action 内部完成。
+**拖拽提交**：`useDragAndDrop.commitRowMove` / `useSidebarDrag.commit` 只负责把显示落点换算为统一 childIds 位置（store 提供 `bookmarkSlotToApiIndex`/`rawChildren` 辅助），再委托 `moveBookmark/moveDirectory`。同目录后移时目标 index 减一的修正在 action 内部完成。画布内目录拖拽（C6）入口为表格内的子目录行（SubdirRow，文件夹行）——拖动它即发起 `onDirPointerDown`（与拖书签行 `onRowPointerDown` 同构），落点命中别的表体即 `moveDirectory` 追加为子目录（`rawChildren.length`），环检测复用 `bookmarks.descendantDirIds`；落侧边栏复用 `sidebarDrag.hitTest/commit`（source.kind='dir'）。顶层目录（根的直接子目录）在画布上独立成表、不在任何表内的 SubdirRow 中，无法用此方式拖动，其归属移动走侧边栏。
 
 **坐标体系**：单一 transform 容器 `translate(tx,ty) scale(s)`，表格绝对定位，位置存的是**内容坐标**。屏幕→内容换算统一走 `useCanvasTransform.toContent`，勿手算。布局常量（`TABLE_WIDTH=320` 等）定义在 `src/lib/layout.ts`，与组件尺寸约定保持一致（B3）。表格层级为 positions 条目上的可选 `z`（`layout.bringToFront` 纯函数 + positions store 的 `raiseTable`；入口两处：DirectoryTable 根节点捕获阶段 pointerdown、侧边栏定位 onLocateDir/onLocateBookmark；`moveTable` 保留 z，重新布局/打乱会重置）。
 
@@ -65,7 +65,7 @@ npm run e2e          # Playwright 烟囱测试
 - **图标是 FontAwesome SVG 内联图标**（`src/lib/icons.ts` 集中定义 `ICONS` 常量表，值为 `IconDefinition`，界面统一引用）：`pages/canvas/main.ts` 全局注册 `<FontAwesomeIcon>` 组件，模板里 `<FontAwesomeIcon :icon="ICONS.X" />`。SVG 为 `1em` + `fill: currentColor`，尺寸随容器 `font-size`、颜色随主题自动适配；`.spin`/`.chevron` 等旋转动画作用在包裹元素上，勿移到图标本身。新增图标从 `@fortawesome/free-solid-svg-icons` 具名导入（v6+ 命名，如 `faMagnifyingGlassPlus`），并在 `tests/unit/icons.test.ts` 的键清单中登记。
 - **`scripts/` 是 extension.js 保留目录**：与 `pages/` 一样，其中的脚本文件会被自动当作扩展入口编译（`public/` 则是原样拷贝进产物）。Node 工具脚本（如打包脚本 `tools/pack.mjs`）不要放进 `scripts/`/`pages/`/`public/`，否则构建会报 swc 语法错。
 - **样式写在页面目录的 `styles.css`**（如 `pages/canvas/styles.css`），不用 SFC `<style>` 块（与构建链不兼容，沿用现状）。主题切换靠 `<html data-theme="...">` + CSS 变量。
-- 需求中明确不做（v1 非目标）：视口虚拟化、后台批量探测、画布内新建目录、跨设备同步、子目录整夹拖拽、触屏优化。
+- 需求中明确不做（v1 非目标）：视口虚拟化、后台批量探测、跨设备同步、子目录整夹拖拽、触屏优化。（注：画布内新建目录/书签 F5、画布内目录拖拽 C6 已纳入实现）
 
 ## 测试约定
 

@@ -67,6 +67,8 @@ const zhTW: MessageSchema = {
   dir: {
     empty: '（空目錄）',
     deleteConfirm: '刪除目錄「{name}」？目錄內 {count} 項內容將一併刪除。',
+    newBookmark: '新增書籤',
+    newSubdir: '新增子目錄',
   },
   trash: {
     open: '回收筒',

@@ -67,6 +67,8 @@ const en: MessageSchema = {
   dir: {
     empty: '(Empty folder)',
     deleteConfirm: 'Delete folder "{name}"? {count} items inside will also be deleted.',
+    newBookmark: 'New bookmark',
+    newSubdir: 'New subfolder',
   },
   trash: {
     open: 'Recycle bin',

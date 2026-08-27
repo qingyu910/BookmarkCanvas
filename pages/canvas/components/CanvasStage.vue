@@ -50,6 +50,10 @@ const draggingBookmarkId = computed(
 const draggingTableId = computed(
   () => (dndDragging.value?.kind === 'table' ? dndDragging.value.dirId : null),
 )
+/** 正在被拖拽的子目录行 id（淡化源行，C6） */
+const draggingDirId = computed(
+  () => (dndDragging.value?.kind === 'dir' ? dndDragging.value.dirId : null),
+)
 
 /** 窗口级 move/up：拖拽超出根元素或越过表格时仍能收到事件 */
 onMounted(() => {
@@ -189,10 +193,12 @@ function onLocateBookmark(id: string) {
           :drop-highlight="dndDropTarget?.tableId === t.id"
           :drop-line="dndDropTarget?.tableId === t.id ? dndDropTarget : null"
           :dragging-bookmark-id="draggingBookmarkId"
+          :dragging-dir-id="draggingDirId"
           :highlight-bookmark-id="highlightBookmarkId"
           :table-dragging="draggingTableId === t.id"
           @header-pointerdown="(e: PointerEvent) => dnd.onHeaderPointerDown(e, t.id)"
           @row-pointerdown="(e: PointerEvent, bookmarkId: string) => dnd.onRowPointerDown(e, bookmarkId)"
+          @dir-pointerdown="(e: PointerEvent, dirId: string) => dnd.onDirPointerDown(e, dirId)"
           @navigate="navigateToSubdir"
         />
       </div>
@@ -213,10 +219,10 @@ function onLocateBookmark(id: string) {
         @open-trash="trashOpen = true"
       />
 
-      <!-- 拖拽幽灵（C2）：行样式的拖拽副本，跟随光标（屏幕坐标） -->
+      <!-- 拖拽幽灵（C2/C6）：行样式的拖拽副本，跟随光标（屏幕坐标）；目录拖拽无 url，仅显示标题 -->
       <div v-if="dndGhost" class="ghost" :style="{ left: `${dndGhost.x + 12}px`, top: `${dndGhost.y + 12}px` }">
         <div class="ghost-title">{{ dndGhost.text }}</div>
-        <div class="ghost-url">{{ dndGhost.url }}</div>
+        <div v-if="dndGhost.url" class="ghost-url">{{ dndGhost.url }}</div>
       </div>
 
       <ToastHost />

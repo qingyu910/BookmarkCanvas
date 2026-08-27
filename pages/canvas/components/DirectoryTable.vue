@@ -3,7 +3,7 @@
  * 目录表格（B 域）：每个书签目录一张表，绝对定位在画布上。
  * 表头操作：批量检测连通性 / 重命名目录 / 删除目录（空目录免确认）。
  */
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useConnectivityStore } from '../../../src/stores/connectivity'
@@ -27,6 +27,8 @@ const props = defineProps<{
   dropLine: DropTarget | null
   /** 正在被拖拽的书签行 id（淡化源行） */
   draggingBookmarkId: string | null
+  /** 正在被拖拽的子目录行 id（淡化源行，C6） */
+  draggingDirId: string | null
   /** 侧边栏定位时高亮的书签行 id */
   highlightBookmarkId: string | null
   /** 本表正被拖拽（表头拖动中，抬升显示） */
@@ -36,6 +38,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   headerPointerdown: [e: PointerEvent]
   rowPointerdown: [e: PointerEvent, bookmarkId: string]
+  /** 拖动子目录行（文件夹行）-> 目录拖拽（C6），由 CanvasStage 转发给 useDragAndDrop.onDirPointerDown */
+  dirPointerdown: [e: PointerEvent, dirId: string]
   navigate: [dirId: string]
 }>()
 
@@ -138,6 +142,59 @@ function performDelete() {
   deleteConfirmVisible.value = false
   void bookmarks.deleteDirectory(d.id)
 }
+
+// ---- 表内新建子项（F5）----
+// 点击表头 +书签/+目录 -> 表体内联一行编辑态空行；保存才真正 create，取消丢弃（不产生垃圾节点）。
+const creatingBookmark = ref(false)
+const creatingDir = ref(false)
+const newBmTitle = ref('')
+const newBmUrl = ref('')
+const newDirTitle = ref('')
+const newBmTitleRef = ref<HTMLInputElement | null>(null)
+const newDirTitleRef = ref<HTMLInputElement | null>(null)
+
+function startNewBookmark(e: PointerEvent) {
+  e.stopPropagation()
+  creatingBookmark.value = true
+  newBmTitle.value = ''
+  newBmUrl.value = ''
+  nextTick(() => newBmTitleRef.value?.focus())
+}
+
+async function commitNewBookmark() {
+  const title = newBmTitle.value.trim()
+  const url = newBmUrl.value.trim()
+  if (!url) {
+    toast.show(t('bookmark.urlEmpty'))
+    return
+  }
+  creatingBookmark.value = false
+  // index 定位到书签区末尾（B2：书签在前、子目录在后），新书签紧跟现有书签之后
+  const index = bookmarks.bookmarkSlotToApiIndex(props.dirId, bookmarks.childBookmarks(props.dirId).length)
+  await bookmarks.createBookmark({ parentId: props.dirId, title, url, index })
+}
+
+function cancelNewBookmark() {
+  creatingBookmark.value = false
+}
+
+function startNewDir(e: PointerEvent) {
+  e.stopPropagation()
+  creatingDir.value = true
+  newDirTitle.value = ''
+  nextTick(() => newDirTitleRef.value?.focus())
+}
+
+async function commitNewDir() {
+  const title = newDirTitle.value.trim() || t('common.untitled')
+  creatingDir.value = false
+  // 默认 index = rawChildren.length，追加为末尾子目录
+  await bookmarks.createDirectory({ parentId: props.dirId, title })
+}
+
+function cancelNewDir() {
+  creatingDir.value = false
+}
 </script>
 
 <template>
@@ -162,6 +219,8 @@ function performDelete() {
         />
         <span v-else class="title" :title="dir?.title">{{ dir?.title || $t('common.untitled') }}</span>
         <span class="header-actions" @pointerdown.stop>
+          <button type="button" :title="$t('dir.newBookmark')" class="hbtn" @pointerdown.stop="startNewBookmark"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></button>
+          <button type="button" :title="$t('dir.newSubdir')" class="hbtn" @pointerdown.stop="startNewDir"><FontAwesomeIcon :icon="ICONS.FOLDER" /></button>
           <button type="button" :title="batchChecking ? $t('conn.batchChecking') : $t('conn.batchCheck')" class="hbtn" @click="checkAll">
             <span :class="{ spin: batchChecking }"><FontAwesomeIcon :icon="batchChecking ? ICONS.STATUS_CHECKING : ICONS.CHECK_ALL" /></span>
           </button>
@@ -183,14 +242,32 @@ function performDelete() {
         :highlight="highlightBookmarkId === id"
         @pointerdown="(e) => emit('rowPointerdown', e, id)"
       />
-      <!-- 子目录行排在书签行之后（B2） -->
+      <!-- 内联新建书签行（F5）：保存才 createBookmark，取消丢弃；不带 data-row-index，不参与拖拽落点换算 -->
+      <div v-if="creatingBookmark" class="row">
+        <div class="edit-fields" @pointerdown.stop @click.stop>
+          <input ref="newBmTitleRef" v-model="newBmTitle" class="edit-input" :placeholder="$t('bookmark.titlePh')" @keydown.enter="commitNewBookmark" @keydown.esc="cancelNewBookmark" />
+          <input v-model="newBmUrl" class="edit-input" :placeholder="$t('bookmark.urlPh')" @keydown.enter="commitNewBookmark" @keydown.esc="cancelNewBookmark" />
+        </div>
+        <button type="button" class="btn ok" :title="$t('common.save')" @pointerdown.stop @click.stop="commitNewBookmark"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
+        <button type="button" class="btn del" :title="$t('common.cancel')" @pointerdown.stop @click.stop="cancelNewBookmark"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
+      </div>
+      <!-- 子目录行排在书签行之后（B2）；拖动本行 = 移动该子目录归属（C6） -->
       <SubdirRow
         v-for="id in subdirIds"
         :key="id"
         :dir-id="id"
+        :dimmed="draggingDirId === id"
+        @pointerdown="(e) => emit('dirPointerdown', e, id)"
         @click="emit('navigate', id)"
       />
-      <div v-if="!bookmarkIds.length && !subdirIds.length" class="empty-row">{{ $t('dir.empty') }}</div>
+      <!-- 内联新建子目录行（F5）：保存才 createDirectory，取消丢弃 -->
+      <div v-if="creatingDir" class="subdir">
+        <span class="icon"><FontAwesomeIcon :icon="ICONS.FOLDER" /></span>
+        <input ref="newDirTitleRef" v-model="newDirTitle" class="edit-input" :placeholder="$t('common.untitled')" @keydown.enter="commitNewDir" @keydown.esc="cancelNewDir" />
+        <button type="button" class="btn ok" :title="$t('common.save')" @pointerdown.stop @click.stop="commitNewDir"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
+        <button type="button" class="btn del" :title="$t('common.cancel')" @pointerdown.stop @click.stop="cancelNewDir"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
+      </div>
+      <div v-if="!bookmarkIds.length && !subdirIds.length && !creatingBookmark && !creatingDir" class="empty-row">{{ $t('dir.empty') }}</div>
     </div>
 
     <!-- 插入线（C2） -->

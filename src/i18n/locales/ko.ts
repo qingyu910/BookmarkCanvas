@@ -67,6 +67,8 @@ const ko: MessageSchema = {
   dir: {
     empty: '(빈 폴더)',
     deleteConfirm: '폴더 "{name}"을(를) 삭제하시겠습니까? 폴더 내 {count}개 항목도 함께 삭제됩니다.',
+    newBookmark: '새 북마크',
+    newSubdir: '새 하위 폴더',
   },
   trash: {
     open: '휴지통',

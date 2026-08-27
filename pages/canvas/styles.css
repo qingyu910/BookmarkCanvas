@@ -107,6 +107,17 @@ body {
   box-shadow: 0 8px 24px var(--shadow-strong);
   pointer-events: none;
   opacity: 0.92;
+  animation: ghost-pop 0.14s ease-out;
+}
+@keyframes ghost-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 0.92;
+    transform: scale(1);
+  }
 }
 .ghost .ghost-title {
   color: var(--ghost-text);
@@ -132,6 +143,7 @@ body {
   box-shadow: 0 1px 4px var(--shadow);
   font-size: 12px;
   user-select: none;
+  transition: box-shadow 0.14s ease;
 }
 .fb-table.drop-target {
   outline: 2px solid var(--accent);
@@ -236,13 +248,15 @@ body {
   gap: 4px;
   padding: 4px 8px;
   cursor: grab;
+  transition: opacity 0.15s ease, background 0.1s ease, transform 0.15s ease;
 }
 .fb-table .row:hover {
   background: var(--hover);
 }
-/* 正在被拖拽的源行：淡化，视觉焦点让位给幽灵与插入线 */
+/* 正在被拖拽的源行：淡化 + 轻微缩起，视觉焦点让位给幽灵与插入线 */
 .fb-table .row.being-dragged {
-  opacity: 0.35;
+  opacity: 0.4;
+  transform: scale(0.98);
 }
 /* 侧边栏定位时高亮目标行：闪烁 */
 .fb-table .row.highlight {
@@ -341,10 +355,16 @@ body {
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  cursor: pointer;
+  cursor: grab;
+  transition: opacity 0.15s ease, background 0.1s ease, transform 0.15s ease;
 }
 .fb-table .subdir:hover {
   background: var(--hover);
+}
+/* 正在被拖拽的源行：淡化 + 轻微缩起（与 .row.being-dragged 一致） */
+.fb-table .subdir.being-dragged {
+  opacity: 0.4;
+  transform: scale(0.98);
 }
 .fb-table .subdir .icon {
   flex: none;
@@ -365,6 +385,39 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* 内联新建子目录行（F5）：input + 保存/取消按钮，复用 row 的编辑控件外观 */
+.fb-table .subdir .edit-input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+}
+.fb-table .subdir .edit-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.fb-table .subdir .btn {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 12px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.fb-table .subdir .btn:hover {
+  background: var(--border);
+}
+.fb-table .subdir .btn.ok {
+  color: var(--ok);
 }
 
 /* ---- CanvasControls ---- */

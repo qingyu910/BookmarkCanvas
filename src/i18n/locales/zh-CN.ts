@@ -71,6 +71,8 @@ const zhCN = {
   dir: {
     empty: '（空目录）',
     deleteConfirm: '删除目录「{name}」？目录内 {count} 项内容将一并删除。',
+    newBookmark: '新建书签',
+    newSubdir: '新建子目录',
   },
   trash: {
     open: '回收站',

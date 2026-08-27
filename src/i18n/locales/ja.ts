@@ -67,6 +67,8 @@ const ja: MessageSchema = {
   dir: {
     empty: '（空のフォルダ）',
     deleteConfirm: 'フォルダ「{name}」を削除しますか？フォルダ内 {count} 件のアイテムも一緒に削除されます。',
+    newBookmark: 'ブックマークを追加',
+    newSubdir: 'サブフォルダを追加',
   },
   trash: {
     open: 'ごみ箱',
