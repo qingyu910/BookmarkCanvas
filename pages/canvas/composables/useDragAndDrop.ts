@@ -4,8 +4,9 @@
  * - C2 拖行体 -> 移动书签，落点为任意表体（含本表重排），高亮 + 插入线
  * - C3 松手调 chrome.bookmarks.move，store 同步更新；失败回滚（G1）
  * - C4 按钮（连通性/删除）不触发拖拽：由组件在 pointerdown 时 stopPropagation
- * - C6 拖目录表手柄 -> 改变目录父级归属，落点为别的表体（追加为子目录）或侧边栏树；
- *   自带环检测（不可拖入自身/后代）。委托 store.moveDirectory（乐观更新 + 回滚）
+ * - C6 拖目录表手柄 -> 改变目录父级归属，落点为别的表体或侧边栏树；
+ *   自带环检测（不可拖入自身/后代）。委托 store.moveDirectory（乐观更新 + 回滚）。
+ *   目录行同表重排在新语义下自然成立（落点为父表体而非自身表体）。
  *
  * 拖拽期间画布禁止平移：Stage 在有拖拽时跳过 pan 处理。
  */
@@ -151,7 +152,7 @@ export function useDragAndDrop(opts: {
           return
         }
       }
-      dropTarget.value = dirHitTest(e.clientX, e.clientY, press.state.dirId)
+      dropTarget.value = hitTest(e.clientX, e.clientY, { kind: 'dir', id: press.state.dirId })
       return
     }
 
@@ -170,11 +171,13 @@ export function useDragAndDrop(opts: {
       }
     }
 
-    dropTarget.value = hitTest(e.clientX, e.clientY)
+    dropTarget.value = hitTest(e.clientX, e.clientY, { kind: 'row', id: press.state.bookmarkId })
   }
 
-  /** 命中检测：光标下的表体 + 插入位置（C2 高亮 + 插入线） */
-  function hitTest(clientX: number, clientY: number): DropTarget | null {
+  /** 命中检测（C2/C6）：光标下的表体 + 原始 index 空间的插入位置 + 插入线坐标。
+   *  行收集统一 [data-child-id]（书签行与目录行都有），DOM 顺序 = childIds 顺序（B2 新语义）→ 恒等映射。
+   *  目录拖拽禁入自身/后代表体（环检测）；书签拖拽无限制（C2 含本表重排）。 */
+  function hitTest(clientX: number, clientY: number, source: { kind: 'row' | 'dir'; id: string }): DropTarget | null {
     const els = document.elementsFromPoint(clientX, clientY)
     let body: HTMLElement | null = null
     for (const el of els) {
@@ -186,67 +189,11 @@ export function useDragAndDrop(opts: {
     if (!body) return null
     const tableId = body.dataset.dirId
     if (!tableId) return null
-    // 拖拽源的整表禁落？规格未要求排除本表（C2 含本表重排），仅排除表头区域
-    // 表头不是落点：命中表头时 elementsFromPoint 不会返回 .fb-table-body，天然满足 C1
-
-    const rows = Array.from(body.querySelectorAll<HTMLElement>('[data-row-index]'))
-    const rects = rows.map((r) => r.getBoundingClientRect())
-
-    // 插入下标：光标越过某行中线则插到该行之前
-    let insertIndex = rows.length
-    for (let i = 0; i < rects.length; i++) {
-      const r = rects[i]
-      if (clientY < r.top + r.height / 2) {
-        insertIndex = i
-        break
-      }
+    if (source.kind === 'dir') {
+      if (tableId === source.id) return null // 不可拖入自身
+      if (bookmarks.descendantDirIds(source.id).includes(tableId)) return null // 不可拖入后代
     }
 
-    // 插入线内容坐标：以第 insertIndex 行（或末行下缘）为基准
-    let lineScreenY: number
-    let lineScreenX: number
-    if (insertIndex < rects.length) {
-      lineScreenY = rects[insertIndex].top
-      lineScreenX = rects[insertIndex].left
-    } else if (rects.length) {
-      lineScreenY = rects[rects.length - 1].bottom
-      lineScreenX = rects[rects.length - 1].left
-    } else {
-      const br = body.getBoundingClientRect()
-      lineScreenY = br.top
-      lineScreenX = br.left
-    }
-    const content = opts.toContent(lineScreenX, lineScreenY)
-
-    return { tableId, insertIndex, lineY: content.y, lineX: content.x }
-  }
-
-  /**
-   * 目录拖拽命中检测（C6）：光标下的表体即落点，落入 = 追加为该目录的子目录（末尾）。
-   * 环检测：命中自身或后代目录 -> null（不可拖入自身/后代）。
-   * 与侧边栏「拖入目录」语义一致，不区分精确插入位置。
-   */
-  /**
-   * 目录拖拽命中检测（C6）：光标下的表体即落点，按光标 y 在目标表内子项行间
-   * 精确换算插入位置（与书签行 hitTest 同构），drop-line 跟随光标可见。
-   * 环检测：命中自身或后代目录 -> null（不可拖入自身/后代）。
-   */
-  function dirHitTest(clientX: number, clientY: number, sourceDirId: string): DropTarget | null {
-    const els = document.elementsFromPoint(clientX, clientY)
-    let body: HTMLElement | null = null
-    for (const el of els) {
-      if (el instanceof HTMLElement && el.classList.contains('fb-table-body')) {
-        body = el
-        break
-      }
-    }
-    if (!body) return null
-    const tableId = body.dataset.dirId
-    if (!tableId) return null
-    if (tableId === sourceDirId) return null // 不可拖入自身
-    if (bookmarks.descendantDirIds(sourceDirId).includes(tableId)) return null // 不可拖入后代
-
-    // 目标表内所有子项行（书签 + 子目录，按 DOM 顺序），新建行无 data-child-id 不参与
     const rows = Array.from(body.querySelectorAll<HTMLElement>('[data-child-id]'))
     const rects = rows.map((r) => r.getBoundingClientRect())
 
@@ -259,7 +206,7 @@ export function useDragAndDrop(opts: {
       }
     }
 
-    // DOM 行位置 -> 统一 childIds 位置（childIds 与 DOM 顺序可能不同，按 childId 查）
+    // DOM 行 -> 原始 index：以目标行 childId 在 childIds 中的下标为插入点
     const children = bookmarks.rawChildren(tableId)
     let insertIndex: number
     let lineScreenY: number
@@ -338,9 +285,8 @@ export function useDragAndDrop(opts: {
   ) {
     const { bookmarkId } = state
     if (!bookmarks.bookmark(bookmarkId)) return
-    // 显示位置（书签列表下标）-> 统一 childIds 位置；同表后移的修正由 store action 处理
-    const index = bookmarks.bookmarkSlotToApiIndex(target.tableId, target.insertIndex)
-    await bookmarks.moveBookmark(bookmarkId, { parentId: target.tableId, index })
+    // insertIndex 已是原始 childIds 位置（B2 新语义恒等映射）；同目录后移修正由 store action 处理
+    await bookmarks.moveBookmark(bookmarkId, { parentId: target.tableId, index: target.insertIndex })
   }
 
   /** C6：目录拖拽提交 -> 委托 store.moveDirectory（乐观更新 -> chrome.bookmarks.move -> 失败回滚 + toast） */
@@ -350,7 +296,7 @@ export function useDragAndDrop(opts: {
   ) {
     const { dirId } = state
     if (!bookmarks.directory(dirId)) return
-    // insertIndex 已是统一 childIds 位置（dirHitTest 按 childId 换算）
+    // insertIndex 已是原始 childIds 位置（hitTest 按 childId 换算）
     await bookmarks.moveDirectory(dirId, { parentId: target.tableId, index: target.insertIndex })
   }
 
