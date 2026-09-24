@@ -32,8 +32,8 @@ describe('collectEmptyDirs', () => {
       ['d2', root, true], ['d3', 'd2', true], ['b2', 'd3', false],
       ['d4', 'd2', true], ['d5', 'd4', true],
     ])
-    // d3(含 b2) 非空 → d2 含非空子目录也不清；d4+d5 级联为空；d1 含书签不清
-    expect(collectEmptyDirs(tree, root).sort()).toEqual(['d4', 'd5'])
+    // d3(含 b2) 非空 → d2 不清；d4 只收最外层（d5 随 removeTree 级联带走）；d1 含书签不清
+    expect(collectEmptyDirs(tree, root).sort()).toEqual(['d4'])
   })
 
   it('根与根的直接子目录永不参与（J1 豁免）', () => {
