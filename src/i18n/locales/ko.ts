@@ -115,6 +115,22 @@ const ko: MessageSchema = {
     createBookmarkFailed: '북마크 생성 실패',
     createDirFailed: '폴더 생성 실패',
   },
+  search: {
+    open: '북마크 검색 (Ctrl+F)',
+    close: '검색 닫기',
+    placeholder: '북마크 검색 (제목 / URL)',
+    noResult: '일치하는 북마크가 없습니다',
+    counter: '{active}/{total}',
+  },
+  cleanup: {
+    button: '빈 폴더 정리',
+    confirmTitle: '다음 빈 폴더가 삭제됩니다:',
+    more: '…외 {count}개',
+    confirmAction: '삭제',
+    done: '빈 폴더 {count}개를 정리했습니다',
+    none: '정리할 빈 폴더가 없습니다',
+    failed: '정리가 중단되었습니다 ({count}개 삭제됨)',
+  },
 }
 
 export default ko

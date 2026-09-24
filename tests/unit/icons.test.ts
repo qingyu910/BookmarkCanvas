@@ -35,10 +35,12 @@ const EXPECTED_KEYS = [
   'SIDEBAR_SHOW',
   'BOOKMARK',
   'LANGUAGE',
+  'SEARCH',
+  'BROOM',
 ] as const
 
 describe('ICONS 常量表', () => {
-  it('包含全部 32 个槽位，无多余键', () => {
+  it('包含全部 34 个槽位，无多余键', () => {
     expect(Object.keys(ICONS).sort()).toEqual([...EXPECTED_KEYS].sort())
   })
 

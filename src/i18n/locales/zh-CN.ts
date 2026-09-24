@@ -119,6 +119,22 @@ const zhCN = {
     createBookmarkFailed: '新建书签失败',
     createDirFailed: '新建目录失败',
   },
+  search: {
+    open: '搜索书签（Ctrl+F）',
+    close: '关闭搜索',
+    placeholder: '搜索书签（标题 / URL）',
+    noResult: '无匹配书签',
+    counter: '{active}/{total}',
+  },
+  cleanup: {
+    button: '清除空目录',
+    confirmTitle: '将删除以下空目录：',
+    more: '……以及另外 {count} 个',
+    confirmAction: '删除',
+    done: '已清除 {count} 个空目录',
+    none: '没有可清除的空目录',
+    failed: '清除空目录中断（{count} 个已删除）',
+  },
 }
 
 export default zhCN

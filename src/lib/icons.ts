@@ -14,6 +14,7 @@ import {
   faBellSlash,
   faBolt,
   faBookmark,
+  faBroom,
   faCheck,
   faChevronRight,
   faCircleCheck,
@@ -23,6 +24,7 @@ import {
   faFolder,
   faGlobe,
   faHouse,
+  faMagnifyingGlass,
   faMagnifyingGlassMinus,
   faMagnifyingGlassPlus,
   faMoon,
@@ -72,4 +74,6 @@ export const ICONS = {
   SIDEBAR_SHOW: faAnglesRight,
   BOOKMARK: faBookmark,
   LANGUAGE: faGlobe, // 语言选择器
+  SEARCH: faMagnifyingGlass, // 搜索书签
+  BROOM: faBroom, // 清除空目录
 } as const

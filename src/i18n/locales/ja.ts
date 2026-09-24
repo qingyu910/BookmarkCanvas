@@ -115,6 +115,22 @@ const ja: MessageSchema = {
     createBookmarkFailed: 'ブックマークの作成に失敗しました',
     createDirFailed: 'フォルダの作成に失敗しました',
   },
+  search: {
+    open: 'ブックマークを検索（Ctrl+F）',
+    close: '検索を閉じる',
+    placeholder: 'ブックマークを検索（タイトル / URL）',
+    noResult: '一致するブックマークがありません',
+    counter: '{active}/{total}',
+  },
+  cleanup: {
+    button: '空のフォルダを削除',
+    confirmTitle: '以下の空のフォルダを削除します：',
+    more: '…ほか {count} 件',
+    confirmAction: '削除',
+    done: '{count} 件の空のフォルダを削除しました',
+    none: '削除できる空のフォルダはありません',
+    failed: 'クリーンアップが中断されました（{count} 件削除済み）',
+  },
 }
 
 export default ja

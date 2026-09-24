@@ -115,6 +115,22 @@ const en: MessageSchema = {
     createBookmarkFailed: 'Failed to create bookmark',
     createDirFailed: 'Failed to create folder',
   },
+  search: {
+    open: 'Search bookmarks (Ctrl+F)',
+    close: 'Close search',
+    placeholder: 'Search bookmarks (title / URL)',
+    noResult: 'No matching bookmarks',
+    counter: '{active}/{total}',
+  },
+  cleanup: {
+    button: 'Clean empty folders',
+    confirmTitle: 'The following empty folders will be deleted:',
+    more: '…and {count} more',
+    confirmAction: 'Delete',
+    done: 'Removed {count} empty folders',
+    none: 'No empty folders to clean',
+    failed: 'Cleanup interrupted ({count} removed)',
+  },
 }
 
 export default en

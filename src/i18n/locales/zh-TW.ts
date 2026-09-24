@@ -115,6 +115,22 @@ const zhTW: MessageSchema = {
     createBookmarkFailed: '新建書籤失敗',
     createDirFailed: '新建目錄失敗',
   },
+  search: {
+    open: '搜尋書籤（Ctrl+F）',
+    close: '關閉搜尋',
+    placeholder: '搜尋書籤（標題 / URL）',
+    noResult: '無匹配書籤',
+    counter: '{active}/{total}',
+  },
+  cleanup: {
+    button: '清除空目錄',
+    confirmTitle: '將刪除以下空目錄：',
+    more: '……以及另外 {count} 個',
+    confirmAction: '刪除',
+    done: '已清除 {count} 個空目錄',
+    none: '沒有可清除的空目錄',
+    failed: '清除空目錄中斷（{count} 個已刪除）',
+  },
 }
 
 export default zhTW
