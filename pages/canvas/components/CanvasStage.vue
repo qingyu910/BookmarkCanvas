@@ -68,6 +68,8 @@ onMounted(() => {
   window.addEventListener('pointerup', dnd.onPointerUp)
   window.addEventListener('pointercancel', dnd.onPointerCancel)
   window.addEventListener('keydown', onStageKeydown)
+  window.addEventListener('resize', updateRootSize)
+  updateRootSize()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('pointermove', dnd.onPointerMove)
@@ -127,11 +129,42 @@ if (typeof window !== 'undefined') {
   }
 }
 
-const tableEntries = computed(() =>
-  bookmarks.directoryIds
+// ---- 视口虚拟化：只渲染可视区 + 缓冲区内的表格（103 表/982 行规模下，
+// 全量 DOM 使每次 transform 变化的 style/layout/paint 高达 100~200ms/帧）----
+/** 表真实高度缓存：表挂载过才有值；虚拟化下视口外表不在 DOM，布局函数用缓存值或估算兜底 */
+const tableHeightCache = new Map<string, number>()
+
+const rootSize = ref({ w: 0, h: 0 })
+
+function updateRootSize() {
+  const el = rootEl.value
+  if (el) rootSize.value = { w: el.clientWidth, h: el.clientHeight }
+}
+
+/** 内容坐标下的可视矩形（含缓冲，缓冲量 = 1 个视口，快速拖动不闪） */
+const visibleRect = computed(() => {
+  const { w, h } = rootSize.value
+  const { scale, tx, ty } = transform.state
+  const padX = w / scale
+  const padY = h / scale
+  return {
+    minX: (-tx - padX) / scale,
+    minY: (-ty - padY) / scale,
+    maxX: (w - tx + padX) / scale,
+    maxY: (h - ty + padY) / scale,
+  }
+})
+
+const tableEntries = computed(() => {
+  const r = visibleRect.value
+  return bookmarks.directoryIds
     .map((id) => ({ id, pos: positions.positions[id] }))
-    .filter((t): t is { id: string; pos: TablePos } => t.pos != null),
-)
+    .filter((t): t is { id: string; pos: TablePos } => {
+      if (!t.pos) return false
+      const h = tableHeightCache.get(t.id) ?? TABLE_HEIGHT
+      return t.pos.x < r.maxX && r.minX < t.pos.x + TABLE_WIDTH && t.pos.y < r.maxY && r.minY < t.pos.y + h
+    })
+})
 
 /** B5：点击子目录行 -> 平移画布到该表（视口居中） */
 function navigateToSubdir(dirId: string) {
@@ -163,8 +196,19 @@ function measureTableHeights(): Record<string, number> {
   const els = document.querySelectorAll<HTMLElement>('.fb-table[data-dir-id]')
   for (const el of els) {
     const id = el.dataset.dirId
-    if (id) out[id] = el.offsetHeight
+    if (id) {
+      out[id] = el.offsetHeight
+      tableHeightCache.set(id, out[id])
+    }
   }
+  return out
+}
+
+/** 高度快照：DOM 实测（写入缓存）∪ 既有缓存；虚拟化下视口外表用缓存或估算兜底 */
+function heightsWithCache(dirIds: string[]): Record<string, number> {
+  const measured = measureTableHeights()
+  const out: Record<string, number> = {}
+  for (const id of dirIds) out[id] = measured[id] ?? tableHeightCache.get(id) ?? TABLE_HEIGHT
   return out
 }
 
@@ -176,9 +220,7 @@ function relayout() {
     const dir = bookmarks.directory(id)!
     return { id: dir.id, parentId: dir.parentId }
   })
-  const measured = measureTableHeights()
-  const heights: Record<string, number> = {}
-  for (const d of dirInfos) heights[d.id] = measured[d.id] ?? TABLE_HEIGHT
+  const heights = heightsWithCache(bookmarks.directoryIds)
   const next = columnLayout(dirInfos, (dirId) => bookmarks.childSubdirs(dirId), el.clientWidth, el.clientHeight, heights)
   positions.replaceAll(next)
   fitContent()
@@ -188,7 +230,7 @@ function relayout() {
 function shuffle() {
   const el = rootEl.value
   if (!el) return
-  positions.replaceAll(randomLayout(bookmarks.directoryIds, el.clientWidth, el.clientHeight, measureTableHeights()))
+  positions.replaceAll(randomLayout(bookmarks.directoryIds, el.clientWidth, el.clientHeight, heightsWithCache(bookmarks.directoryIds)))
   fitContent()
 }
 
