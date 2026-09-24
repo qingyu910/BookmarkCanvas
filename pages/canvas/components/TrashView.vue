@@ -5,7 +5,7 @@
  * 由 CanvasControls 的入口按钮触发；不跳转、不离开画布（z-index 高于表格、低于确认弹窗）。
  * 恢复走 trash store：DFS 用 chrome.bookmarks.create 重建子树（拿新 id），不碰现有书签树逻辑。
  */
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useTrashStore } from '../../../src/stores/trash'
 import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useLocaleStore } from '../../../src/stores/locale'
@@ -144,8 +144,29 @@ function confirmPurge() {
   purgeTarget.value = null
 }
 
+/** Esc：弹窗打开时先关弹窗，否则退出回收站；弹窗打开时 Enter = 确认 */
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    if (purgeTarget.value) purgeTarget.value = null
+    else emit('close')
+  } else if (e.key === 'Enter' && purgeTarget.value) {
+    e.preventDefault()
+    confirmPurge()
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+
 function itemTitle(e: { subtree: { title: string } }): string {
   return e.subtree.title || i18n.global.t('common.untitled')
+}
+
+/** 仅书签条目可跳转：前台新标签页打开快照中的 url（目录无 url 不响应） */
+function openEntryUrl(e: { subtree: { url: string | null } }) {
+  if (!e.subtree.url) return
+  chrome.tabs.create({ url: e.subtree.url })
 }
 </script>
 
@@ -238,7 +259,11 @@ function itemTitle(e: { subtree: { title: string } }): string {
           <FontAwesomeIcon :icon="isDirNode(e.subtree) ? ICONS.FOLDER : ICONS.BOOKMARK" class="trash-item-icon" />
 
           <div class="trash-item-main">
-            <div class="trash-item-title">{{ itemTitle(e) }}</div>
+            <div
+              class="trash-item-title"
+              :class="{ link: e.subtree.url }"
+              @click="openEntryUrl(e)"
+            >{{ itemTitle(e) }}</div>
             <div class="trash-item-meta">
               <span class="meta-count">{{ $t('trash.item', { count: countSubtree(e.subtree) }) }}</span>
               <span class="meta-sep">·</span>
@@ -288,7 +313,11 @@ function itemTitle(e: { subtree: { title: string } }): string {
             </button>
           </div>
           <FontAwesomeIcon :icon="isDirNode(e.subtree) ? ICONS.FOLDER : ICONS.BOOKMARK" class="grid-icon" />
-          <div class="grid-title">{{ itemTitle(e) }}</div>
+          <div
+            class="grid-title"
+            :class="{ link: e.subtree.url }"
+            @click.stop="openEntryUrl(e)"
+          >{{ itemTitle(e) }}</div>
           <div class="grid-expire">
             <span v-if="trash.ttlDays <= 0" class="badge never">{{ $t('trash.neverExpire') }}</span>
             <span v-else-if="(expiresIn(e.id) ?? 1) <= 0" class="badge today">{{ $t('trash.expiresInToday') }}</span>

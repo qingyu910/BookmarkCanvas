@@ -108,9 +108,6 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
     rafPending = true
     requestAnimationFrame(() => {
       rafPending = false
-      // [perf] 临时埋点：统计 rAF 实际应用次数
-      const w = window as unknown as { __perfRaf?: number }
-      w.__perfRaf = (w.__perfRaf ?? 0) + 1
       apply()
     })
   }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 右下角控件（A5）：放大 / 缩小 / 复位 / 适应内容 / 主题切换 / 重新布局 / 随机打乱 / 删除确认开关 / 语言切换。
+ * 右上角控件（A5）：放大 / 缩小 / 复位 / 适应内容 / 主题切换 / 重新布局 / 随机打乱 / 删除确认开关 / 语言切换。
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ICONS } from '../../../src/lib/icons'

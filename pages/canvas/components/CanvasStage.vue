@@ -3,7 +3,7 @@
  * 画布舞台（A2/A6）：全屏根元素 + 单一 transform 容器承载所有目录表。
  * 平移缩放事件与拖拽事件在此汇合。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCanvasTransform } from '../composables/useCanvasTransform'
 import { useDragAndDrop } from '../composables/useDragAndDrop'
@@ -79,60 +79,33 @@ onBeforeUnmount(() => {
   if (highlightTimer) clearTimeout(highlightTimer)
 })
 
-const containerStyle = computed(() => {
-  // [perf] 临时埋点：该 computed 每次求值 = CanvasStage 因 transform 变化重渲染一帧
-  const w = window as unknown as { __perfStyle?: number }
-  w.__perfStyle = (w.__perfStyle ?? 0) + 1
-  return {
-    transform: `translate(${transform.state.tx}px, ${transform.state.ty}px) scale(${transform.state.scale})`,
-  }
-})
-
-// [perf] 临时埋点：每 5 秒滚动输出窗口增量（帧间隔/重渲染/pan 处理），5 分钟后停止
-if (typeof window !== 'undefined') {
-  const w = window as unknown as {
-    __perfFrames?: { max: number }
-    __perfStyle?: number
-    __perfRaf?: number
-    __perfStarted?: boolean
-  }
-  if (!w.__perfStarted) {
-    w.__perfStarted = true
-    w.__perfFrames = { max: 0 }
-    let last = performance.now()
-    const loop = (t: number): void => {
-      const dt = t - last
-      last = t
-      const f = (window as unknown as { __perfFrames?: { max: number } }).__perfFrames
-      if (f && dt > f.max) f.max = dt
-      requestAnimationFrame(loop)
-    }
-    requestAnimationFrame(loop)
-
-    let prevStyle = 0
-    let prevRaf = 0
-    const timer = setInterval(() => {
-      // 输出时再查 DOM（setup 时表格尚未挂载，不能提前查）
-      const tables = document.querySelectorAll('.fb-table').length
-      const rows = document.querySelectorAll('.fb-table .row').length
-      const styleCount = w.__perfStyle ?? 0
-      const rafCount = w.__perfRaf ?? 0
-      console.log(
-        `[perf] 表格数=${tables} 行数=${rows} | 本窗口: 重渲染=${styleCount - prevStyle} rAF应用=${rafCount - prevRaf} ` +
-        `最大帧间隔=${w.__perfFrames?.max.toFixed(1) ?? '-'}ms`,
-      )
-      prevStyle = styleCount
-      prevRaf = rafCount
-      if (w.__perfFrames) w.__perfFrames.max = 0
-    }, 5000)
-    setTimeout(() => clearInterval(timer), 300000)
-  }
-}
+const containerStyle = computed(() => ({
+  transform: `translate(${transform.state.tx}px, ${transform.state.ty}px) scale(${transform.state.scale})`,
+}))
 
 // ---- 视口虚拟化：只渲染可视区 + 缓冲区内的表格（103 表/982 行规模下，
 // 全量 DOM 使每次 transform 变化的 style/layout/paint 高达 100~200ms/帧）----
 /** 表真实高度缓存：表挂载过才有值；虚拟化下视口外表不在 DOM，布局函数用缓存值或估算兜底 */
 const tableHeightCache = new Map<string, number>()
+
+/** 目录子项数变化（增删行）时使对应高度缓存失效：离屏表改了内容后仍按旧高度
+ *  堆叠会在 relayout/shuffle 时产生重叠；已删除目录的缓存条目一并清理 */
+watch(
+  () => {
+    const m = new Map<string, number>()
+    for (const id of bookmarks.directoryIds) m.set(id, bookmarks.rawChildren(id).length)
+    return m
+  },
+  (next, prev) => {
+    if (!prev) return
+    for (const [id, count] of next) {
+      if (prev.get(id) !== count) tableHeightCache.delete(id)
+    }
+    for (const id of prev.keys()) {
+      if (!next.has(id)) tableHeightCache.delete(id)
+    }
+  },
+)
 
 const rootSize = ref({ w: 0, h: 0 })
 
