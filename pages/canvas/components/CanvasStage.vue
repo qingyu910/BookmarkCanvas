@@ -3,7 +3,7 @@
  * 画布舞台（A2/A6）：全屏根元素 + 单一 transform 容器承载所有目录表。
  * 平移缩放事件与拖拽事件在此汇合。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCanvasTransform } from '../composables/useCanvasTransform'
 import { useDragAndDrop } from '../composables/useDragAndDrop'
@@ -184,35 +184,30 @@ function onLocateBookmark(id: string) {
   }, 1800)
 }
 
-// ---- 搜索书签（I 域）----
+// ---- 搜索书签（I 域，常驻）----
 
-const searchOpen = ref(false)
 const searchMatches = ref<string[]>([])
 const searchActive = ref(0)
-/** 打开搜索时的视口快照（Esc/取消恢复；搜索期间视口变动不持久化，I3） */
+/** 本次搜索的视口快照：查询空→非空边沿抓取（Esc 恢复，I3）；null = 不在搜索漫游态 */
 let viewportSnapshot: { scale: number; tx: number; ty: number } | null = null
 const searchBoxRef = ref<InstanceType<typeof SearchBox> | null>(null)
 
-function openSearch() {
-  viewportSnapshot = { scale: transform.state.scale, tx: transform.state.tx, ty: transform.state.ty }
-  transform.setPersistSuspended(true)
-  searchOpen.value = true
-  searchActive.value = 0
-  nextTick(() => searchBoxRef.value?.focus())
+/** Enter 确认：结束本次搜索（清空查询、解除持久化暂停，视口留在当前匹配处） */
+function confirmSearch() {
+  endSearch(null)
 }
 
-function closeSearch() {
-  searchOpen.value = false
-  searchMatches.value = []
-  searchActive.value = 0
+/** Esc / 取消：结束本次搜索并恢复开始前视口 */
+function cancelSearch() {
+  endSearch(viewportSnapshot)
+}
+
+function endSearch(snap: { scale: number; tx: number; ty: number } | null) {
+  searchBoxRef.value?.clear()
   transform.setPersistSuspended(false)
   viewportSnapshot = null
-}
-
-/** Esc / 取消：恢复快照并关闭（关闭时解除持久化暂停后再写回一次） */
-function cancelSearch() {
-  const snap = viewportSnapshot
-  closeSearch()
+  searchMatches.value = []
+  searchActive.value = 0
   if (snap) {
     transform.state.scale = snap.scale
     transform.state.tx = snap.tx
@@ -221,10 +216,19 @@ function cancelSearch() {
   }
 }
 
-/** I3：输入即实时定位首个匹配 */
+/** I3：输入即实时定位首个匹配；空→非空边沿抓快照并暂停视口持久化，清空则结束漫游态 */
 function onSearchQuery(q: string) {
   searchMatches.value = searchBookmarks(bookmarks.tree, bookmarks.rootId, q)
   searchActive.value = 0
+  if (!q.trim()) {
+    transform.setPersistSuspended(false)
+    viewportSnapshot = null
+    return
+  }
+  if (!viewportSnapshot) {
+    viewportSnapshot = { scale: transform.state.scale, tx: transform.state.tx, ty: transform.state.ty }
+    transform.setPersistSuspended(true)
+  }
   if (searchMatches.value.length) onLocateBookmark(searchMatches.value[0])
 }
 
@@ -235,11 +239,11 @@ function onSearchSelect(index: number) {
   onLocateBookmark(searchMatches.value[index])
 }
 
-/** Ctrl+F 唤起（I1）；搜索框打开时输入事件不冒泡到此处（input 自行处理快捷键） */
+/** Ctrl+F 聚焦搜索框（I1，常驻）；输入框内的按键由 SearchBox 自行处理 */
 function onStageKeydown(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
     e.preventDefault()
-    if (!searchOpen.value) openSearch()
+    searchBoxRef.value?.focus()
   }
 }
 
@@ -289,13 +293,12 @@ async function performCleanup() {
     <Sidebar :drag="sidebarDrag" @locate="onLocateDir" @locate-bookmark="onLocateBookmark" />
 
     <SearchBox
-      v-if="searchOpen"
       ref="searchBoxRef"
       :active="searchActive"
       :total="searchMatches.length"
       @query="onSearchQuery"
       @select="onSearchSelect"
-      @confirm="closeSearch"
+      @confirm="confirmSearch"
       @cancel="cancelSearch"
     />
 

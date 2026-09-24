@@ -23,7 +23,13 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const input = ref<HTMLInputElement | null>(null)
 
-defineExpose({ focus: () => input.value?.focus() })
+defineExpose({
+  focus: () => input.value?.focus(),
+  /** 结束搜索时清空输入框（非受控；程序化赋值不触发 input 事件） */
+  clear: () => {
+    if (input.value) input.value.value = ''
+  },
+})
 
 function onInput(e: Event) {
   emit('query', (e.target as HTMLInputElement).value)
