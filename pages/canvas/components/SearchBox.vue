@@ -1,0 +1,67 @@
+<script setup lang="ts">
+/**
+ * 搜索书签（I 域）：顶部中央悬浮框。
+ * 输入即实时定位首个匹配（I3）；↑/↓ 循环切换匹配项；Enter 确认关闭；
+ * Esc / 取消恢复打开前的视口快照。匹配计算与视口移动由父级（CanvasStage）经 props/emit 完成。
+ */
+import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ICONS } from '../../../src/lib/icons'
+
+const props = defineProps<{ active: number; total: number }>()
+const emit = defineEmits<{
+  /** query 变化（父级实时重算 matches） */
+  query: [q: string]
+  /** 选择第 index 个匹配（含初始定位与 ↑/↓） */
+  select: [index: number]
+  /** Enter：确认并关闭 */
+  confirm: []
+  /** Esc / 取消：父级恢复视口快照后关闭 */
+  cancel: []
+}>()
+
+const { t } = useI18n()
+const input = ref<HTMLInputElement | null>(null)
+
+defineExpose({ focus: () => input.value?.focus() })
+
+function onInput(e: Event) {
+  emit('query', (e.target as HTMLInputElement).value)
+}
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    emit('confirm')
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    emit('cancel')
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    emit('select', (props.active + 1) % Math.max(props.total, 1))
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    emit('select', (props.active - 1 + props.total) % Math.max(props.total, 1))
+  }
+}
+</script>
+
+<template>
+  <div class="fb-search" role="search">
+    <span class="icon"><FontAwesomeIcon :icon="ICONS.SEARCH" /></span>
+    <input
+      ref="input"
+      class="input"
+      type="text"
+      :placeholder="$t('search.placeholder')"
+      :aria-label="t('search.open')"
+      @input="onInput"
+      @keydown="onKeydown"
+    />
+    <span v-if="total > 0" class="counter">{{ $t('search.counter', { active: active + 1, total }) }}</span>
+    <span v-else class="counter muted">{{ $t('search.noResult') }}</span>
+    <button type="button" class="btn" :title="t('search.close')" @click="emit('cancel')">
+      <FontAwesomeIcon :icon="ICONS.CANCEL" />
+    </button>
+  </div>
+</template>

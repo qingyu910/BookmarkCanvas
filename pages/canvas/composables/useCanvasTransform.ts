@@ -30,6 +30,12 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
   const clampScale = (s: number): number =>
     Number.isFinite(s) ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, s)) : 1
 
+  /** 视口持久化暂停（搜索临时态，I3）：暂停期间 persist() 不落盘，恢复时由调用方显式写回 */
+  const persistSuspended = ref(false)
+  function setPersistSuspended(v: boolean) {
+    persistSuspended.value = v
+  }
+
   /** stage 元素相对视口的原点（紧邻侧边栏右侧，rect.left ≠ 0）。
    *  屏幕↔内容坐标换算必须扣除该原点，否则拖拽落点线、光标锚点缩放等
    *  「绝对换算」会整体右移一个侧边栏宽度。 */
@@ -83,6 +89,7 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
   }
 
   function persist() {
+    if (persistSuspended.value) return
     viewport.set(state.scale, state.tx, state.ty)
   }
 
@@ -188,5 +195,7 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
     zoomStep,
     centerOn,
     toContent,
+    persistSuspended,
+    setPersistSuspended,
   }
 }

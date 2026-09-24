@@ -3,7 +3,7 @@
  * 画布舞台（A2/A6）：全屏根元素 + 单一 transform 容器承载所有目录表。
  * 平移缩放事件与拖拽事件在此汇合。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useCanvasTransform } from '../composables/useCanvasTransform'
 import { useDragAndDrop } from '../composables/useDragAndDrop'
 import { useSidebarDrag } from '../composables/useSidebarDrag'
@@ -15,11 +15,13 @@ import { useSettingsStore } from '../../../src/stores/settings'
 import { useSidebarStore } from '../../../src/stores/sidebar'
 import { useTrashStore } from '../../../src/stores/trash'
 import { TABLE_WIDTH, TABLE_HEIGHT, columnLayout, randomLayout, type TablePos } from '../../../src/lib/layout'
+import { searchBookmarks } from '../../../src/lib/search'
 import DirectoryTable from './DirectoryTable.vue'
 import CanvasControls from './CanvasControls.vue'
 import ToastHost from './ToastHost.vue'
 import Sidebar from './Sidebar.vue'
 import TrashView from './TrashView.vue'
+import SearchBox from './SearchBox.vue'
 
 const bookmarks = useBookmarksStore()
 const positions = usePositionsStore()
@@ -60,11 +62,13 @@ onMounted(() => {
   window.addEventListener('pointermove', dnd.onPointerMove)
   window.addEventListener('pointerup', dnd.onPointerUp)
   window.addEventListener('pointercancel', dnd.onPointerCancel)
+  window.addEventListener('keydown', onStageKeydown)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('pointermove', dnd.onPointerMove)
   window.removeEventListener('pointerup', dnd.onPointerUp)
   window.removeEventListener('pointercancel', dnd.onPointerCancel)
+  window.removeEventListener('keydown', onStageKeydown)
   if (highlightTimer) clearTimeout(highlightTimer)
 })
 
@@ -174,11 +178,81 @@ function onLocateBookmark(id: string) {
     highlightTimer = null
   }, 1800)
 }
+
+// ---- 搜索书签（I 域）----
+
+const searchOpen = ref(false)
+const searchMatches = ref<string[]>([])
+const searchActive = ref(0)
+/** 打开搜索时的视口快照（Esc/取消恢复；搜索期间视口变动不持久化，I3） */
+let viewportSnapshot: { scale: number; tx: number; ty: number } | null = null
+const searchBoxRef = ref<InstanceType<typeof SearchBox> | null>(null)
+
+function openSearch() {
+  viewportSnapshot = { scale: transform.state.scale, tx: transform.state.tx, ty: transform.state.ty }
+  transform.setPersistSuspended(true)
+  searchOpen.value = true
+  searchActive.value = 0
+  nextTick(() => searchBoxRef.value?.focus())
+}
+
+function closeSearch() {
+  searchOpen.value = false
+  searchMatches.value = []
+  searchActive.value = 0
+  transform.setPersistSuspended(false)
+  viewportSnapshot = null
+}
+
+/** Esc / 取消：恢复快照并关闭（关闭时解除持久化暂停后再写回一次） */
+function cancelSearch() {
+  const snap = viewportSnapshot
+  closeSearch()
+  if (snap) {
+    transform.state.scale = snap.scale
+    transform.state.tx = snap.tx
+    transform.state.ty = snap.ty
+    viewport.set(snap.scale, snap.tx, snap.ty)
+  }
+}
+
+/** I3：输入即实时定位首个匹配 */
+function onSearchQuery(q: string) {
+  searchMatches.value = searchBookmarks(bookmarks.tree, bookmarks.rootId, q)
+  searchActive.value = 0
+  if (searchMatches.value.length) onLocateBookmark(searchMatches.value[0])
+}
+
+/** ↑/↓：切换匹配项，画布逐步跟随 */
+function onSearchSelect(index: number) {
+  if (!searchMatches.value.length) return
+  searchActive.value = index
+  onLocateBookmark(searchMatches.value[index])
+}
+
+/** Ctrl+F 唤起（I1）；搜索框打开时输入事件不冒泡到此处（input 自行处理快捷键） */
+function onStageKeydown(e: KeyboardEvent) {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+    e.preventDefault()
+    if (!searchOpen.value) openSearch()
+  }
+}
 </script>
 
 <template>
   <div class="stage-wrap">
     <Sidebar :drag="sidebarDrag" @locate="onLocateDir" @locate-bookmark="onLocateBookmark" />
+
+    <SearchBox
+      v-if="searchOpen"
+      ref="searchBoxRef"
+      :active="searchActive"
+      :total="searchMatches.length"
+      @query="onSearchQuery"
+      @select="onSearchSelect"
+      @confirm="closeSearch"
+      @cancel="cancelSearch"
+    />
 
     <div ref="rootEl" class="stage" :class="{ panning }">
       <div class="world" :style="containerStyle">

@@ -1256,3 +1256,68 @@ body {
   color: #fff;
 }
 
+
+/* ---- 搜索书签（I 域）---- */
+.fb-search {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px var(--shadow);
+  z-index: 60;
+}
+.fb-search .icon {
+  color: var(--text-faint);
+  font-size: 13px;
+}
+.fb-search .input {
+  border: none;
+  outline: none;
+  background: transparent;
+  width: 240px;
+  font-size: 13px;
+  color: var(--text);
+}
+.fb-search .counter {
+  font-size: 12px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.fb-search .counter.muted {
+  color: var(--text-faint);
+}
+.fb-search .btn {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--text-faint);
+  font-size: 13px;
+  padding: 2px;
+}
+.fb-search .btn:hover {
+  color: var(--text);
+}
+
+/* ---- 清除空目录确认清单（J 域）---- */
+.cleanup-list {
+  max-height: 240px;
+  overflow: auto;
+  margin: 8px 0;
+  padding-left: 20px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.cleanup-list li {
+  margin: 2px 0;
+}
+.cleanup-more {
+  font-size: 12px;
+  color: var(--text-faint);
+}
