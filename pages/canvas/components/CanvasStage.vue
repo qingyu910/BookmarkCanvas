@@ -77,9 +77,55 @@ onBeforeUnmount(() => {
   if (highlightTimer) clearTimeout(highlightTimer)
 })
 
-const containerStyle = computed(() => ({
-  transform: `translate(${transform.state.tx}px, ${transform.state.ty}px) scale(${transform.state.scale})`,
-}))
+const containerStyle = computed(() => {
+  // [perf] 临时埋点：该 computed 每次求值 = CanvasStage 因 transform 变化重渲染一帧
+  const w = window as unknown as { __perfStyle?: number }
+  w.__perfStyle = (w.__perfStyle ?? 0) + 1
+  return {
+    transform: `translate(${transform.state.tx}px, ${transform.state.ty}px) scale(${transform.state.scale})`,
+  }
+})
+
+// [perf] 临时埋点：每 5 秒滚动输出窗口增量（帧间隔/重渲染/pan 处理），5 分钟后停止
+if (typeof window !== 'undefined') {
+  const w = window as unknown as {
+    __perfFrames?: { max: number }
+    __perfStyle?: number
+    __perfRaf?: number
+    __perfStarted?: boolean
+  }
+  if (!w.__perfStarted) {
+    w.__perfStarted = true
+    w.__perfFrames = { max: 0 }
+    let last = performance.now()
+    const loop = (t: number): void => {
+      const dt = t - last
+      last = t
+      const f = (window as unknown as { __perfFrames?: { max: number } }).__perfFrames
+      if (f && dt > f.max) f.max = dt
+      requestAnimationFrame(loop)
+    }
+    requestAnimationFrame(loop)
+
+    let prevStyle = 0
+    let prevRaf = 0
+    const timer = setInterval(() => {
+      // 输出时再查 DOM（setup 时表格尚未挂载，不能提前查）
+      const tables = document.querySelectorAll('.fb-table').length
+      const rows = document.querySelectorAll('.fb-table .row').length
+      const styleCount = w.__perfStyle ?? 0
+      const rafCount = w.__perfRaf ?? 0
+      console.log(
+        `[perf] 表格数=${tables} 行数=${rows} | 本窗口: 重渲染=${styleCount - prevStyle} rAF应用=${rafCount - prevRaf} ` +
+        `最大帧间隔=${w.__perfFrames?.max.toFixed(1) ?? '-'}ms`,
+      )
+      prevStyle = styleCount
+      prevRaf = rafCount
+      if (w.__perfFrames) w.__perfFrames.max = 0
+    }, 5000)
+    setTimeout(() => clearInterval(timer), 300000)
+  }
+}
 
 const tableEntries = computed(() =>
   bookmarks.directoryIds

@@ -100,6 +100,21 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
   /** 右键拖拽刚结束，需要吞掉随后触发的 contextmenu */
   let suppressContextMenu = false
 
+  // ---- 平移/缩放的 rAF 合帧（性能）：pointermove/wheel 高频触发时每帧最多写一次 state，
+  // 避免 Vue 每事件全组件重渲染（103 表规模下 vnode diff + paint 会挤爆帧预算）----
+  let rafPending = false
+  const scheduleFrame = (apply: () => void): void => {
+    if (rafPending) return
+    rafPending = true
+    requestAnimationFrame(() => {
+      rafPending = false
+      // [perf] 临时埋点：统计 rAF 实际应用次数
+      const w = window as unknown as { __perfRaf?: number }
+      w.__perfRaf = (w.__perfRaf ?? 0) + 1
+      apply()
+    })
+  }
+
   const onWheel = (e: WheelEvent) => {
     e.preventDefault()
     // 部分浏览器按「行」上报增量（deltaMode=1），先归一到像素
@@ -113,12 +128,16 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
       const d = -e.deltaY * unit
       const k = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_ZOOM_K : PINCH_ZOOM_K
       const factor = Math.min(ZOOM_FACTOR_MAX, Math.max(ZOOM_FACTOR_MIN, Math.exp(d * k)))
-      zoomAt(e.clientX, e.clientY, factor)
+      scheduleFrame(() => zoomAt(e.clientX, e.clientY, factor))
     } else {
       // 普通滚轮 / 触摸板双指滑动：平移画布
-      state.tx -= e.deltaX * unit
-      state.ty -= e.deltaY * unit
-      persist()
+      const dx = e.deltaX * unit
+      const dy = e.deltaY * unit
+      scheduleFrame(() => {
+        state.tx -= dx
+        state.ty -= dy
+        persist()
+      })
     }
   }
 
@@ -139,8 +158,12 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
   const onPanMove = (e: PointerEvent) => {
     if (!panStart) return
     if (Math.hypot(e.clientX - panStart.x, e.clientY - panStart.y) > 3) panMoved = true
-    state.tx = panStart.tx + (e.clientX - panStart.x)
-    state.ty = panStart.ty + (e.clientY - panStart.y)
+    const nx = panStart.tx + (e.clientX - panStart.x)
+    const ny = panStart.ty + (e.clientY - panStart.y)
+    scheduleFrame(() => {
+      state.tx = nx
+      state.ty = ny
+    })
   }
 
   const onPanEnd = (e: PointerEvent) => {
