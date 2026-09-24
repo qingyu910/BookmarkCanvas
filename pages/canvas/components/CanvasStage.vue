@@ -4,6 +4,7 @@
  * 平移缩放事件与拖拽事件在此汇合。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useCanvasTransform } from '../composables/useCanvasTransform'
 import { useDragAndDrop } from '../composables/useDragAndDrop'
 import { useSidebarDrag } from '../composables/useSidebarDrag'
@@ -14,8 +15,10 @@ import { useThemeStore } from '../../../src/stores/theme'
 import { useSettingsStore } from '../../../src/stores/settings'
 import { useSidebarStore } from '../../../src/stores/sidebar'
 import { useTrashStore } from '../../../src/stores/trash'
+import { useToastStore } from '../../../src/stores/toast'
 import { TABLE_WIDTH, TABLE_HEIGHT, columnLayout, randomLayout, type TablePos } from '../../../src/lib/layout'
 import { searchBookmarks } from '../../../src/lib/search'
+import { collectEmptyDirs } from '../../../src/lib/cleanup'
 import DirectoryTable from './DirectoryTable.vue'
 import CanvasControls from './CanvasControls.vue'
 import ToastHost from './ToastHost.vue'
@@ -30,6 +33,8 @@ const theme = useThemeStore()
 const settings = useSettingsStore()
 const sidebar = useSidebarStore()
 const trash = useTrashStore()
+const toastStore = useToastStore()
+const { t } = useI18n()
 
 const trashOpen = ref(false)
 
@@ -237,6 +242,46 @@ function onStageKeydown(e: KeyboardEvent) {
     if (!searchOpen.value) openSearch()
   }
 }
+
+// ---- 清除空目录（J 域）----
+
+const cleanupConfirmVisible = ref(false)
+const cleanupDirs = ref<string[]>([])
+
+function dirLabel(id: string): string {
+  const d = bookmarks.directory(id)
+  if (!d) return id
+  return `${d.title || t('common.untitled')}（${d.path || '—'}）`
+}
+
+/** J2：收集最外层空目录，弹清单确认 */
+function requestCleanup() {
+  cleanupDirs.value = collectEmptyDirs(bookmarks.tree, bookmarks.rootId)
+  if (!cleanupDirs.value.length) {
+    toastStore.show(t('cleanup.none'))
+    return
+  }
+  cleanupConfirmVisible.value = true
+}
+
+/** J3：逐棵复用 deleteDirectory（乐观更新 + 回收站 capture + 失败回滚 + toast）。
+ *  单棵失败即停止本轮（已删的不回滚）；逐棵重判：前一棵可能已级联带走后面的（onRemoved 对账后消失）。 */
+async function performCleanup() {
+  cleanupConfirmVisible.value = false
+  const targets = cleanupDirs.value
+  cleanupDirs.value = []
+  let done = 0
+  for (const id of targets) {
+    if (!bookmarks.directory(id)) continue
+    const ok = await bookmarks.deleteDirectory(id)
+    if (!ok) {
+      toastStore.show(t('cleanup.failed', { count: done }))
+      return
+    }
+    done++
+  }
+  toastStore.show(t('cleanup.done', { count: done }))
+}
 </script>
 
 <template>
@@ -291,6 +336,7 @@ function onStageKeydown(e: KeyboardEvent) {
         @shuffle="shuffle"
         @toggle-delete-confirm="settings.toggleDeleteConfirm"
         @open-trash="trashOpen = true"
+        @request-cleanup="requestCleanup"
       />
 
       <!-- 拖拽幽灵（C2/C6）：行样式的拖拽副本，跟随光标（屏幕坐标）；目录拖拽无 url，仅显示标题 -->
@@ -304,5 +350,24 @@ function onStageKeydown(e: KeyboardEvent) {
 
     <!-- 回收站全屏覆盖视图（不跳转、不离开画布） -->
     <TrashView v-if="trashOpen" @close="trashOpen = false" />
+
+    <!-- 清除空目录确认弹窗（J2）：列出将删清单，超 8 条折叠计数 -->
+    <Teleport to="body">
+      <div v-if="cleanupConfirmVisible" class="modal-mask" @click="cleanupConfirmVisible = false">
+        <div class="modal" @click.stop>
+          <p class="modal-text">{{ $t('cleanup.confirmTitle') }}</p>
+          <ul class="cleanup-list">
+            <li v-for="id in cleanupDirs.slice(0, 8)" :key="id">{{ dirLabel(id) }}</li>
+          </ul>
+          <p v-if="cleanupDirs.length > 8" class="cleanup-more">
+            {{ $t('cleanup.more', { count: cleanupDirs.length - 8 }) }}
+          </p>
+          <div class="modal-actions">
+            <button type="button" class="modal-btn" @click="cleanupConfirmVisible = false">{{ $t('common.cancel') }}</button>
+            <button type="button" class="modal-btn danger" @click="performCleanup">{{ $t('cleanup.confirmAction') }}</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>

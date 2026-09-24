@@ -18,6 +18,7 @@ defineEmits<{
   shuffle: []
   'toggle-delete-confirm': []
   'open-trash': []
+  'request-cleanup': []
 }>()
 
 const locale = useLocaleStore()
@@ -69,6 +70,11 @@ onBeforeUnmount(() => {
     </button>
     <button type="button" :title="theme === 'dark' ? $t('controls.themeDay') : $t('controls.themeNight')" @click="$emit('toggle-theme')">
       <FontAwesomeIcon :icon="theme === 'dark' ? ICONS.THEME_LIGHT : ICONS.THEME_DARK" />
+    </button>
+
+    <!-- 清除空目录（J 域） -->
+    <button type="button" :title="$t('cleanup.button')" @click="$emit('request-cleanup')">
+      <FontAwesomeIcon :icon="ICONS.BROOM" />
     </button>
 
     <!-- 回收站入口 -->
