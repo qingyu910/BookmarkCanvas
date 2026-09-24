@@ -10,6 +10,7 @@ import {
   TABLE_HEIGHT,
   TABLE_WIDTH,
   GRID_GAP,
+  type PositionMap,
 } from '../../src/lib/layout'
 
 const dirs = [
@@ -193,7 +194,7 @@ describe('bringToFront（表格层级前置）', () => {
   })
 
   it('不改动原 map（返回新对象）', () => {
-    const before = { a: { x: 0, y: 0 }, b: { x: 0, y: 0, z: 3 } }
+    const before: PositionMap = { a: { x: 0, y: 0 }, b: { x: 0, y: 0, z: 3 } }
     const after = bringToFront(before, 'a')!
     expect(before.a.z).toBeUndefined()
     expect(after).not.toBe(before)

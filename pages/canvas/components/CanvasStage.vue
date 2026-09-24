@@ -14,7 +14,7 @@ import { useThemeStore } from '../../../src/stores/theme'
 import { useSettingsStore } from '../../../src/stores/settings'
 import { useSidebarStore } from '../../../src/stores/sidebar'
 import { useTrashStore } from '../../../src/stores/trash'
-import { TABLE_WIDTH, TABLE_HEIGHT, columnLayout, randomLayout } from '../../../src/lib/layout'
+import { TABLE_WIDTH, TABLE_HEIGHT, columnLayout, randomLayout, type TablePos } from '../../../src/lib/layout'
 import DirectoryTable from './DirectoryTable.vue'
 import CanvasControls from './CanvasControls.vue'
 import ToastHost from './ToastHost.vue'
@@ -75,7 +75,7 @@ const containerStyle = computed(() => ({
 const tableEntries = computed(() =>
   bookmarks.directoryIds
     .map((id) => ({ id, pos: positions.positions[id] }))
-    .filter((t): t is { id: string; pos: { x: number; y: number } } => t.pos != null),
+    .filter((t): t is { id: string; pos: TablePos } => t.pos != null),
 )
 
 /** B5：点击子目录行 -> 平移画布到该表（视口居中） */

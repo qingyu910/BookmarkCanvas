@@ -113,12 +113,12 @@ describe('trash 纯逻辑', () => {
     })
     it('剔除超过 TTL 的条目', () => {
       const es = [
-        entry({ id: 'a', deletedAt: 0 }),
-        entry({ id: 'b', deletedAt: 7 * DAY_MS }), // 临界：恰好 7 天 -> 已过期
-        entry({ id: 'c', deletedAt: 7 * DAY_MS - 1 }), // 差一毫秒 -> 未过期
+        entry({ id: 'a', deletedAt: 0 }), // 临界：年龄恰好 7 天 -> 已过期
+        entry({ id: 'b', deletedAt: 1 }), // 差一毫秒满 7 天 -> 未过期
+        entry({ id: 'c', deletedAt: 7 * DAY_MS - 1 }), // 刚删 -> 未过期
       ]
       const out = filterExpired(es, 7, 7 * DAY_MS)
-      expect(out.map((e) => e.id)).toEqual(['c'])
+      expect(out.map((e) => e.id)).toEqual(['b', 'c'])
     })
   })
 

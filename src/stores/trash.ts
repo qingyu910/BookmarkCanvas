@@ -61,9 +61,11 @@ export const useTrashStore = defineStore('trash', {
       const savedTtl = await readJson<number>(chromeStorage, StorageKeys.TRASH_TTL_KEY)
       if (typeof savedTtl === 'number' && savedTtl >= 0) this.ttlDays = savedTtl
       let saved = await readJson<TrashEntry[]>(chromeStorage, StorageKeys.TRASH_KEY)
-      // 兜底：旧版 persist 可能把数组结构化克隆成类数组对象，这里归一为真数组
-      if (saved && typeof saved === 'object' && !Array.isArray(saved) && typeof saved.length === 'number') {
-        saved = Array.from(saved as unknown as ArrayLike<TrashEntry>)
+      // 兜底：旧版 persist 可能把数组结构化克隆成类数组对象，这里归一为真数组。
+      // readJson 的泛型只是断言，运行时形状不可信，故先退到 unknown 再判。
+      const raw: unknown = saved
+      if (raw && typeof raw === 'object' && !Array.isArray(raw) && typeof (raw as ArrayLike<TrashEntry>).length === 'number') {
+        saved = Array.from(raw as ArrayLike<TrashEntry>)
       }
       // 读取失败/非数组：保持空内存态，不回写（避免误覆盖已有数据）
       if (!Array.isArray(saved)) {
