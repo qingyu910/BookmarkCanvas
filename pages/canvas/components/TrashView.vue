@@ -189,6 +189,28 @@ function itemTitle(e: { subtree: { title: string } }): string {
         </div>
       </div>
 
+      <!-- 视图切换：列表 / 网格（E6 扩展，持久化偏好） -->
+      <div class="trash-view-toggle">
+        <button
+          type="button"
+          class="view-btn"
+          :class="{ active: trash.view === 'list' }"
+          :title="$t('trash.viewList')"
+          @click="trash.setView('list')"
+        >
+          <FontAwesomeIcon :icon="ICONS.LIST_VIEW" />
+        </button>
+        <button
+          type="button"
+          class="view-btn"
+          :class="{ active: trash.view === 'grid' }"
+          :title="$t('trash.viewGrid')"
+          @click="trash.setView('grid')"
+        >
+          <FontAwesomeIcon :icon="ICONS.GRID_VIEW" />
+        </button>
+      </div>
+
       <button
         v-if="trash.entries.length"
         type="button"
@@ -207,7 +229,7 @@ function itemTitle(e: { subtree: { title: string } }): string {
         <p class="trash-empty-hint">{{ $t('trash.emptyHint') }}</p>
       </div>
 
-      <ul v-else class="trash-list">
+      <ul v-else-if="trash.view === 'list'" class="trash-list">
         <li v-for="e in trash.entries" :key="e.id" class="trash-item" :class="{ checked: selected.has(e.id) }">
           <label class="trash-check">
             <input type="checkbox" :checked="selected.has(e.id)" @change="toggleSelect(e.id)" />
@@ -243,6 +265,37 @@ function itemTitle(e: { subtree: { title: string } }): string {
           </div>
         </li>
       </ul>
+
+      <!-- 网格视图：精简卡片（图标+标题+过期徽章），详情与操作 hover/选中显现 -->
+      <div v-else class="trash-grid">
+        <div
+          v-for="e in trash.entries"
+          :key="e.id"
+          class="grid-card"
+          :class="{ checked: selected.has(e.id) }"
+          :title="`${itemTitle(e)} · ${$t('trash.item', { count: countSubtree(e.subtree) })} · ${originPath(e.id) ? $t('trash.originAt', { path: originPath(e.id) }) : $t('trash.originGone')} · ${$t('trash.deletedAt', { date: fmtDate(e.deletedAt) })}`"
+          @click="toggleSelect(e.id)"
+        >
+          <label class="grid-check" @click.stop>
+            <input type="checkbox" :checked="selected.has(e.id)" @change="toggleSelect(e.id)" />
+          </label>
+          <div class="grid-actions">
+            <button type="button" class="tbtn restore" :title="$t('trash.restore')" @click.stop="restoreOne(e.id)">
+              <FontAwesomeIcon :icon="ICONS.RESTORE" />
+            </button>
+            <button type="button" class="tbtn purge" :title="$t('trash.purge')" @click.stop="askPurgeOne(e.id, itemTitle(e))">
+              <FontAwesomeIcon :icon="ICONS.DELETE" />
+            </button>
+          </div>
+          <FontAwesomeIcon :icon="isDirNode(e.subtree) ? ICONS.FOLDER : ICONS.BOOKMARK" class="grid-icon" />
+          <div class="grid-title">{{ itemTitle(e) }}</div>
+          <div class="grid-expire">
+            <span v-if="trash.ttlDays <= 0" class="badge never">{{ $t('trash.neverExpire') }}</span>
+            <span v-else-if="(expiresIn(e.id) ?? 1) <= 0" class="badge today">{{ $t('trash.expiresInToday') }}</span>
+            <span v-else class="badge">{{ $t('trash.expiresIn', { days: expiresIn(e.id) }) }}</span>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- 底部批量操作 -->

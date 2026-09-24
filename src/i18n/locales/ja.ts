@@ -104,6 +104,8 @@ const ja: MessageSchema = {
     selected: '{count} 件選択中',
     batchRestore: '選択を復元',
     batchPurge: '選択を削除',
+    viewList: 'リスト表示',
+    viewGrid: 'グリッド表示',
   },
   toast: {
     moveFailed: '「{title}」の移動に失敗しました。元に戻しました',

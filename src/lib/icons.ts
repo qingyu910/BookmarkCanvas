@@ -23,7 +23,9 @@ import {
   faExpand,
   faFolder,
   faGlobe,
+  faGrip,
   faHouse,
+  faList,
   faMagnifyingGlass,
   faMagnifyingGlassMinus,
   faMagnifyingGlassPlus,
@@ -76,4 +78,6 @@ export const ICONS = {
   LANGUAGE: faGlobe, // 语言选择器
   SEARCH: faMagnifyingGlass, // 搜索书签
   BROOM: faBroom, // 清除空目录
+  LIST_VIEW: faList, // 回收站：列表视图
+  GRID_VIEW: faGrip, // 回收站：网格视图
 } as const

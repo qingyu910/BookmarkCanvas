@@ -104,6 +104,8 @@ const zhTW: MessageSchema = {
     selected: '已選 {count} 項',
     batchRestore: '還原所選',
     batchPurge: '刪除所選',
+    viewList: '列表檢視',
+    viewGrid: '網格檢視',
   },
   toast: {
     moveFailed: '移動「{title}」失敗，已還原',

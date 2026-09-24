@@ -42,11 +42,16 @@ async function recreate(node: SerializedNode, parentId: string, index?: number):
   return created.id
 }
 
+/** 回收站视图形态（用户偏好，持久化到 fb_trash_view） */
+export type TrashViewMode = 'list' | 'grid'
+
 export const useTrashStore = defineStore('trash', {
   state: () => ({
     entries: [] as TrashEntry[],
     /** 自动清理周期（天）；0 = 永不过期 */
     ttlDays: DEFAULT_TTL_DAYS,
+    /** 条目展示形态：列表 / 网格（持久化） */
+    view: 'list' as TrashViewMode,
     loaded: false,
   }),
 
@@ -60,6 +65,8 @@ export const useTrashStore = defineStore('trash', {
     async load() {
       const savedTtl = await readJson<number>(chromeStorage, StorageKeys.TRASH_TTL_KEY)
       if (typeof savedTtl === 'number' && savedTtl >= 0) this.ttlDays = savedTtl
+      const savedView = await readJson<TrashViewMode>(chromeStorage, StorageKeys.TRASH_VIEW_KEY)
+      if (savedView === 'list' || savedView === 'grid') this.view = savedView
       let saved = await readJson<TrashEntry[]>(chromeStorage, StorageKeys.TRASH_KEY)
       // 兜底：旧版 persist 可能把数组结构化克隆成类数组对象，这里归一为真数组。
       // readJson 的泛型只是断言，运行时形状不可信，故先退到 unknown 再判。
@@ -191,6 +198,13 @@ export const useTrashStore = defineStore('trash', {
       const now = Date.now()
       this.entries = enforceCap(filterExpired(this.entries, v, now), MAX_ENTRIES)
       this.persist()
+    },
+
+    /** 切换条目展示形态（列表/网格），立即持久化 */
+    setView(v: TrashViewMode) {
+      if (this.view === v) return
+      this.view = v
+      void writeJson(chromeStorage, StorageKeys.TRASH_VIEW_KEY, v)
     },
   },
 })

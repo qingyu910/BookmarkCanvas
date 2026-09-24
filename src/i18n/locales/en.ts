@@ -104,6 +104,8 @@ const en: MessageSchema = {
     selected: '{count} selected',
     batchRestore: 'Restore selected',
     batchPurge: 'Delete selected',
+    viewList: 'List view',
+    viewGrid: 'Grid view',
   },
   toast: {
     moveFailed: 'Failed to move "{title}", reverted',

@@ -104,6 +104,8 @@ const ko: MessageSchema = {
     selected: '{count}개 선택됨',
     batchRestore: '선택 복원',
     batchPurge: '선택 삭제',
+    viewList: '목록 보기',
+    viewGrid: '그리드 보기',
   },
   toast: {
     moveFailed: '"{title}" 이동 실패, 되돌렸습니다',

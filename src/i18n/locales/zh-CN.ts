@@ -108,6 +108,8 @@ const zhCN = {
     selected: '已选 {count} 项',
     batchRestore: '恢复所选',
     batchPurge: '删除所选',
+    viewList: '列表视图',
+    viewGrid: '网格视图',
   },
   toast: {
     moveFailed: '移动「{title}」失败，已还原',
