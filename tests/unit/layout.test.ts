@@ -127,23 +127,44 @@ describe('columnLayout（重新布局：竖向铺满）', () => {
 })
 
 describe('randomLayout（随机打乱）', () => {
-  it('表格互不重叠（格内抖动不越过格间距）', () => {
+  /** 表 i 的"真实表高"（各不相同，模拟内容差异） */
+  function fakeHeights(ids: string[]): Record<string, number> {
+    const out: Record<string, number> = {}
+    ids.forEach((id, i) => (out[id] = 200 + i * 40))
+    return out
+  }
+
+  it('真实表高下互不重叠（列内按实际高度堆叠）', () => {
     const ids = Array.from({ length: 12 }, (_, i) => `t${i}`)
-    const pos = randomLayout(ids, 1920, 1080)
+    const heights = fakeHeights(ids)
+    const pos = randomLayout(ids, 1920, 1080, heights)
     for (let i = 0; i < ids.length; i++) {
       for (let j = i + 1; j < ids.length; j++) {
         const a = pos[ids[i]]
         const b = pos[ids[j]]
+        const ha = heights[ids[i]]
+        const hb = heights[ids[j]]
         const overlapX = a.x < b.x + TABLE_WIDTH && b.x < a.x + TABLE_WIDTH
-        const overlapY = a.y < b.y + TABLE_HEIGHT && b.y < a.y + TABLE_HEIGHT
+        // 重叠 ⇔ 两矩形相交：a 顶 < b 底 且 b 顶 < a 底（各自加上自身高度）
+        const overlapY = a.y < b.y + hb && b.y < a.y + ha
         expect(overlapX && overlapY, `${ids[i]} 与 ${ids[j]} 重叠`).toBe(false)
       }
     }
   })
 
-  it('所有表落在视口范围内（表少时）', () => {
+  it('同列相邻表 y 间距 = 上表真实高度 + GRID_GAP', () => {
+    // n=3、视口方形 → cols=1，三表全同列；rng=0.5 洗牌序固定 [a, c, b]
+    const ids = ['a', 'b', 'c']
+    const heights = { a: 500, b: 300, c: 200 }
+    const pos = randomLayout(ids, 1000, 1000, heights, () => 0.5)
+    const col = [pos.a, pos.b, pos.c].sort((p, q) => p.y - q.y)
+    expect(col[1].y - col[0].y).toBe(500 + GRID_GAP) // 上表是 a（洗牌序首位）
+    expect(col[2].y - col[1].y).toBe(200 + GRID_GAP) // 上表是 c
+  })
+
+  it('heights 缺省时退回 TABLE_HEIGHT，表少时全部落在视口内', () => {
     const ids = ['a', 'b', 'c', 'd', 'e']
-    const pos = randomLayout(ids, 1920, 1080, () => 0.99)
+    const pos = randomLayout(ids, 1920, 1080)
     for (const p of Object.values(pos)) {
       expect(p.x).toBeGreaterThanOrEqual(0)
       expect(p.x).toBeLessThanOrEqual(1920 - TABLE_WIDTH)
@@ -159,7 +180,7 @@ describe('randomLayout（随机打乱）', () => {
       let i = 0
       return () => seq[i++ % seq.length]
     }
-    expect(randomLayout(ids, 1920, 1080, makeRng())).toEqual(randomLayout(ids, 1920, 1080, makeRng()))
+    expect(randomLayout(ids, 1920, 1080, {}, makeRng())).toEqual(randomLayout(ids, 1920, 1080, {}, makeRng()))
   })
 
   it('空目录集返回空映射', () => {

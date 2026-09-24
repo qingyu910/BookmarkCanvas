@@ -138,11 +138,11 @@ function relayout() {
   fitContent()
 }
 
-/** 随机打乱：所有表随机落位后适应内容，保证结果可见（不碰书签数据，仅画布位置） */
+/** 随机打乱：洗牌后按列轮流分配，列内按真实表高堆叠（不叠加）；随后适应内容展示 */
 function shuffle() {
   const el = rootEl.value
   if (!el) return
-  positions.replaceAll(randomLayout(bookmarks.directoryIds, el.clientWidth, el.clientHeight))
+  positions.replaceAll(randomLayout(bookmarks.directoryIds, el.clientWidth, el.clientHeight, measureTableHeights()))
   fitContent()
 }
 

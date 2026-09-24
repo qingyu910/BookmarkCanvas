@@ -175,16 +175,16 @@ export function columnLayout(
 }
 
 /**
- * 随机打乱（用户功能）：洗牌落位，保证表格互不重叠。
- * 按视口宽高比估算网格，Fisher–Yates 洗牌格子后随机取 n 个安放（空洞随机分布），
- * 格内随机抖动（幅度 ≤ GRID_GAP，与邻格至多相切不会相交）；整体居中于视口，
- * 表多铺不下时区域可超出视口，由「适应内容」兜底呈现。
- * rng 可注入便于测试。
+ * 随机打乱（用户功能）：洗牌后按列轮流分配，列内按真实表高竖向堆叠——严格不重叠。
+ * 列数贴近视口宽高比；每列内容随机小偏移（≤ GRID_GAP）制造散落感；整体水平居中。
+ * heights 传 DOM 实测表高（缺省退回估算 TABLE_HEIGHT，与 columnLayout 同约定）；
+ * 表多时区域可超出视口，由「适应内容」兜底呈现。rng 可注入便于测试。
  */
 export function randomLayout(
   dirIds: string[],
   viewportWidth: number,
   viewportHeight: number,
+  heights: Record<string, number> = {},
   rng: () => number = Math.random,
 ): PositionMap {
   const positions: PositionMap = {}
@@ -192,31 +192,40 @@ export function randomLayout(
   if (!n) return positions
 
   const colStep = TABLE_WIDTH + GRID_GAP
-  const rowStep = TABLE_HEIGHT + GRID_GAP
   const aspect = viewportWidth > 0 && viewportHeight > 0 ? viewportWidth / viewportHeight : 16 / 9
 
-  // 网格规模：贴近视口宽高比，且不超过目录数
-  const cols = Math.min(n, Math.max(1, Math.round(Math.sqrt((n * aspect * rowStep) / colStep))))
-  const rows = Math.ceil(n / cols)
+  // 列数：贴近视口宽高比，且不超过目录数
+  const cols = Math.min(n, Math.max(1, Math.round(Math.sqrt((n * aspect * TABLE_HEIGHT) / colStep))))
 
-  // 洗牌全部格子下标，取前 n 个
-  const cells = Array.from({ length: cols * rows }, (_, i) => i)
-  for (let i = cells.length - 1; i > 0; i--) {
+  // Fisher–Yates 洗牌
+  const order = [...dirIds]
+  for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1))
-    ;[cells[i], cells[j]] = [cells[j], cells[i]]
+    ;[order[i], order[j]] = [order[j], order[i]]
   }
 
-  // 整体居中；网格超出视口时从 0 开始（超出部分交给适应内容）
-  const offsetX = Math.max(0, (viewportWidth - cols * colStep) / 2)
-  const offsetY = Math.max(0, (viewportHeight - rows * rowStep) / 2)
-
-  dirIds.forEach((id, i) => {
-    const cell = cells[i]
-    positions[id] = {
-      x: Math.round(offsetX + (cell % cols) * colStep + rng() * GRID_GAP),
-      y: Math.round(offsetY + Math.floor(cell / cols) * rowStep + rng() * GRID_GAP),
-    }
+  // 洗牌后的表轮流分配到各列（序号 i % cols），列内按真实高度自上而下堆叠
+  const colContents: string[][] = Array.from({ length: cols }, () => [])
+  const colHeights = new Array<number>(cols).fill(0)
+  order.forEach((id, i) => {
+    const col = i % cols
+    colContents[col].push(id)
+    colHeights[col] += (heights[id] ?? TABLE_HEIGHT) + GRID_GAP
   })
+
+  // 整体按内容宽度水平居中（列宽固定 colStep）
+  const totalW = cols * colStep - GRID_GAP
+  const offsetX = Math.max(0, (viewportWidth - totalW) / 2)
+
+  for (let col = 0; col < cols; col++) {
+    // 每列整体随机下移 0~GRID_GAP（散落感；列间距由 colStep 保证不叠）
+    const jitter = Math.round(rng() * GRID_GAP)
+    let y = jitter
+    for (const id of colContents[col]) {
+      positions[id] = { x: Math.round(offsetX + col * colStep), y }
+      y += (heights[id] ?? TABLE_HEIGHT) + GRID_GAP
+    }
+  }
   return positions
 }
 
