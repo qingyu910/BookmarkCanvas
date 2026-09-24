@@ -158,3 +158,61 @@ describe('bookmarks store actions（乐观更新 + 回滚）', () => {
     })
   })
 })
+
+describe('dirSlotToApiIndex / bookmarkSlotToApiIndex 边界（任务 3）', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    resetChromeStore()
+    vi.clearAllMocks()
+    vi.mocked(chrome.bookmarks.move).mockResolvedValue(undefined)
+  })
+
+  /** 样本：书签栏 1 下 childIds = ['b1', 'd1', 'b2', 'd2']（原始混合顺序） */
+  const MIXED_TREE = {
+    id: '0',
+    title: '',
+    children: [
+      {
+        id: '1',
+        title: '书签栏',
+        parentId: '0',
+        children: [
+          { id: 'b1', title: 'B1', url: 'https://b1', parentId: '1' },
+          { id: 'd1', title: 'D1', parentId: '1', children: [] },
+          { id: 'b2', title: 'B2', url: 'https://b2', parentId: '1' },
+          { id: 'd2', title: 'D2', parentId: '1', children: [
+            { id: 'd3', title: 'D3', parentId: 'd2', children: [] },
+          ] },
+        ],
+      },
+    ],
+  }
+
+  async function loadMixed() {
+    vi.mocked(chrome.bookmarks.getTree).mockResolvedValue([MIXED_TREE])
+    const bookmarks = useBookmarksStore()
+    await bookmarks.load()
+    return bookmarks
+  }
+
+  it('dirSlotToApiIndex：最后一个目录之后', async () => {
+    const bookmarks = await loadMixed()
+    // 最后一个目录 d2 在 childIds 下标 3 → 插到其后 = 4
+    expect(bookmarks.dirSlotToApiIndex('1')).toBe(4)
+  })
+
+  it('dirSlotToApiIndex：无目录时落表尾', async () => {
+    const bookmarks = await loadStore()
+    // 书签栏 1 只有 b1、b2、d1 → 有目录 d1；另造无目录场景用根下的 d1 视角
+    // 直接断言 d1（内部只有书签 b3）的落点 = 表尾
+    expect(bookmarks.dirSlotToApiIndex('d1')).toBe(1)
+  })
+
+  it('bookmarkSlotToApiIndex：无书签时落表尾（边界修正）', async () => {
+    const bookmarks = await loadMixed()
+    // d2 只含子目录 d3（有目录无书签）→ 旧实现得 0（表头），新实现落表尾 = 1
+    expect(bookmarks.bookmarkSlotToApiIndex('d2', 0)).toBe(1)
+    // 混合列表：displayIndex=2 =「最后一个书签 b2（下标 2）之后」→ 3
+    expect(bookmarks.bookmarkSlotToApiIndex('1', 2)).toBe(3)
+  })
+})

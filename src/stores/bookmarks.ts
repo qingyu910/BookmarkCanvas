@@ -96,7 +96,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
     },
     /**
      * 书签显示位置（childBookmarks 下标）-> 统一 childIds 位置。
-     * 语义为「插到第 displayIndex 个书签之前」；超出末尾则插到最后一个书签之后。
+     * 语义为「插到第 displayIndex 个书签之前」；没有书签时落表尾（新建=追加直觉，F5）。
      */
     bookmarkSlotToApiIndex(state) {
       return (parentId: string, displayIndex: number): number => {
@@ -110,7 +110,20 @@ export const useBookmarksStore = defineStore('bookmarks', {
             lastBmPos = i
           }
         }
-        return lastBmPos + 1
+        // 无书签时旧实现得 0（表头）；改为表尾
+        return lastBmPos >= 0 ? lastBmPos + 1 : children.length
+      }
+    },
+
+    /** 新建子目录的默认 index（F5）：最后一个目录之后；无目录时落表尾。与 bookmarkSlotToApiIndex 对称 */
+    dirSlotToApiIndex(state) {
+      return (parentId: string): number => {
+        const children = state.tree.childIds[parentId] ?? []
+        let lastDirPos = -1
+        for (let i = 0; i < children.length; i++) {
+          if (state.tree.nodes[children[i]]?.url == null) lastDirPos = i
+        }
+        return lastDirPos >= 0 ? lastDirPos + 1 : children.length
       }
     },
   },
