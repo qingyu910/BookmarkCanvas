@@ -34,7 +34,7 @@ npm run e2e          # Playwright 烟囱测试
 
 ### 画布页布局
 
-`CanvasStage.vue` 根为 `.stage-wrap`（flex 行容器），左 `Sidebar`、右 `.stage`（pan/zoom 面，`flex:1`）。`.stage` 是 pan/zoom 事件绑定目标（`useCanvasTransform` 的 `rootEl`），侧边栏在其外，故侧边栏内交互不会触发画布平移。定位（侧边栏单击）复用 `transform.centerOn`，书签定位还会经 `expandAncestors` 展开树并经 `highlightBookmarkId` 通道（`CanvasStage → DirectoryTable → BookmarkRow`）闪烁目标行。
+`CanvasStage.vue` 根为 `.stage-wrap`（flex 行容器），左 `Sidebar`、右 `.stage`（pan/zoom 面，`flex:1`）。`.stage` 是 pan/zoom 事件绑定目标（`useCanvasTransform` 的 `rootEl`），侧边栏在其外，故侧边栏内交互不会触发画布平移。定位（侧边栏单击/搜索命中）复用 `transform.centerOn`，书签定位还会经 `expandAncestors` 展开树并经 `highlightBookmarkId` 通道（`CanvasStage → DirectoryTable → BookmarkRow`）闪烁目标行。搜索框 `SearchBox` 挂在 `.stage-wrap` 内（Ctrl+F 唤起），清除空目录按钮在 `CanvasControls`、确认清单复用 `.modal` 样式。
 
 ### 侧边栏（书签树）
 
@@ -48,7 +48,7 @@ npm run e2e          # Playwright 烟囱测试
 
 ### 核心数据流（改动前务必理解）
 
-**书签数据 = 统一树 + 双通道更新**。`useBookmarksStore` 持有 `flattenTree` 产出的统一结构（`nodes` / `childIds` 两张表；书签与目录共用 `BookmarkNode`，`url == null` 即目录；`childIds` 保留 chrome 原始混合顺序，其下标 = chrome API 统一 index）。组件依赖的 `childBookmarks`/`childSubdirs` 等 getter 由统一模型派生（B2「书签在前、子目录在后」只是派生规则）。所有变更走两条通道：
+**书签数据 = 统一树 + 双通道更新**。`useBookmarksStore` 持有 `flattenTree` 产出的统一结构（`nodes` / `childIds` 两张表；书签与目录共用 `BookmarkNode`，`url == null` 即目录；`childIds` 保留 chrome 原始混合顺序，其下标 = chrome API 统一 index）。渲染顺序 = childIds 原始混合顺序（B2 新语义，表格与侧边栏同序）；`childBookmarks`/`childSubdirs` 仅用于统计/布局/批量检测，不决定渲染顺序。所有变更走两条通道：
 - 乐观更新 + 失败回滚：封装在 store 高层 action 内（`moveBookmark/moveDirectory/editBookmark/renameDirectory/deleteBookmark/deleteDirectory/createBookmark/createDirectory`），**组件只调 action，不直接碰 chrome.bookmarks.***；
 - 事件对账（`reconcile*`）：画布打开期间监听 `chrome.bookmarks.onCreated/onMoved/onRemoved/onChanged`，**以事件 payload 为准、幂等**。写新的变更逻辑时必须保证两条通道幂等不冲突。
 
@@ -65,7 +65,7 @@ npm run e2e          # Playwright 烟囱测试
 - **图标是 FontAwesome SVG 内联图标**（`src/lib/icons.ts` 集中定义 `ICONS` 常量表，值为 `IconDefinition`，界面统一引用）：`pages/canvas/main.ts` 全局注册 `<FontAwesomeIcon>` 组件，模板里 `<FontAwesomeIcon :icon="ICONS.X" />`。SVG 为 `1em` + `fill: currentColor`，尺寸随容器 `font-size`、颜色随主题自动适配；`.spin`/`.chevron` 等旋转动画作用在包裹元素上，勿移到图标本身。新增图标从 `@fortawesome/free-solid-svg-icons` 具名导入（v6+ 命名，如 `faMagnifyingGlassPlus`），并在 `tests/unit/icons.test.ts` 的键清单中登记。
 - **`scripts/` 是 extension.js 保留目录**：与 `pages/` 一样，其中的脚本文件会被自动当作扩展入口编译（`public/` 则是原样拷贝进产物）。Node 工具脚本（如打包脚本 `tools/pack.mjs`）不要放进 `scripts/`/`pages/`/`public/`，否则构建会报 swc 语法错。
 - **样式写在页面目录的 `styles.css`**（如 `pages/canvas/styles.css`），不用 SFC `<style>` 块（与构建链不兼容，沿用现状）。主题切换靠 `<html data-theme="...">` + CSS 变量。
-- 需求中明确不做（v1 非目标）：视口虚拟化、后台批量探测、跨设备同步、子目录整夹拖拽、触屏优化。（注：画布内新建目录/书签 F5、画布内目录拖拽 C6 已纳入实现）
+- 需求中明确不做（v1 非目标）：视口虚拟化、后台批量探测、跨设备同步、子目录整夹拖拽、触屏优化。（注：画布内新建目录/书签 F5、画布内目录拖拽 C6、搜索书签 I 域、清除空目录 J 域已纳入实现）
 
 ## 测试约定
 
