@@ -55,6 +55,7 @@ const ja: MessageSchema = {
     collapseSidebar: 'サイドバーを折りたたむ',
     expandSidebar: 'サイドバーを展開',
     noData: 'ブックマークデータがありません',
+    bookmarkCount: 'ブックマーク {count} 件',
   },
   bookmark: {
     editTitle: 'タイトル/URL を編集',

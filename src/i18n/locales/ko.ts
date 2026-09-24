@@ -55,6 +55,7 @@ const ko: MessageSchema = {
     collapseSidebar: '사이드바 접기',
     expandSidebar: '사이드바 펼치기',
     noData: '북마크 데이터 없음',
+    bookmarkCount: '북마크 {count}개',
   },
   bookmark: {
     editTitle: '제목/URL 편집',

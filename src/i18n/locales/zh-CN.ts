@@ -59,6 +59,7 @@ const zhCN = {
     collapseSidebar: '折叠侧边栏',
     expandSidebar: '展开侧边栏',
     noData: '无书签数据',
+    bookmarkCount: '共 {count} 条书签',
   },
   bookmark: {
     editTitle: '编辑标题/URL',

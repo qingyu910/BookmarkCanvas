@@ -55,6 +55,7 @@ const zhTW: MessageSchema = {
     collapseSidebar: '摺疊側邊欄',
     expandSidebar: '展開側邊欄',
     noData: '無書籤資料',
+    bookmarkCount: '共 {count} 條書籤',
   },
   bookmark: {
     editTitle: '編輯標題/URL',

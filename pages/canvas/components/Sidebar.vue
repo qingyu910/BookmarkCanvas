@@ -101,6 +101,9 @@ const dropLineTop = computed(() => {
     <template v-if="!sidebar.collapsed">
       <div class="sidebar-head">
         <span class="sidebar-title">{{ $t('sidebar.title') }}</span>
+        <span class="sidebar-count" :title="$t('sidebar.bookmarkCount', { count: bookmarks.bookmarkCount })">
+          {{ bookmarks.bookmarkCount }}
+        </span>
         <div class="sidebar-tools">
           <button type="button" class="sidebar-tool-btn" :title="$t('sidebar.collapseAll')" :disabled="!collapsibleDirIds.length" @click="collapseAllDirs"><FontAwesomeIcon :icon="ICONS.COLLAPSE_ALL" /></button>
           <button type="button" class="sidebar-tool-btn" :title="$t('sidebar.expandAll')" :disabled="!hasCollapsedDir" @click="expandAllDirs"><FontAwesomeIcon :icon="ICONS.EXPAND_ALL" /></button>

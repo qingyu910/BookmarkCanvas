@@ -55,6 +55,7 @@ const en: MessageSchema = {
     collapseSidebar: 'Collapse sidebar',
     expandSidebar: 'Expand sidebar',
     noData: 'No bookmark data',
+    bookmarkCount: '{count} bookmarks',
   },
   bookmark: {
     editTitle: 'Edit title/URL',

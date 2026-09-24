@@ -625,6 +625,11 @@ body {
   text-transform: uppercase;
   color: var(--text-faint);
 }
+.sidebar-count {
+  font-size: 11px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
 .sidebar-tools {
   display: flex;
   align-items: center;
