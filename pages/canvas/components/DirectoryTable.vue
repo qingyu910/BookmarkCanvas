@@ -50,11 +50,14 @@ const positions = usePositionsStore()
 const { t } = useI18n()
 
 const dir = computed(() => bookmarks.directory(props.dirId))
+/** 原始混合顺序子项（B2 新语义：与 chrome 书签管理器一致） */
+const childIds = computed(() => bookmarks.rawChildren(props.dirId))
+const isEmpty = computed(() => childIds.value.length === 0)
+const isDirId = (id: string): boolean => bookmarks.tree.nodes[id]?.url == null
+/** 批量检测用的书签子集（childBookmarks getter 保留给统计/布局用途） */
 const bookmarkIds = computed(() => bookmarks.childBookmarks(props.dirId))
-const subdirIds = computed(() => bookmarks.childSubdirs(props.dirId))
 /** 根目录（书签栏等顶层容器）不可删除 */
 const isRoot = computed(() => bookmarks.rootId === props.dirId)
-const isEmpty = computed(() => bookmarkIds.value.length === 0 && subdirIds.value.length === 0)
 
 const style = computed(() => ({
   position: 'absolute' as const,
@@ -188,8 +191,12 @@ function startNewDir(e: PointerEvent) {
 async function commitNewDir() {
   const title = newDirTitle.value.trim() || t('common.untitled')
   creatingDir.value = false
-  // 默认 index = rawChildren.length，追加为末尾子目录
-  await bookmarks.createDirectory({ parentId: props.dirId, title })
+  // index：最后一个目录之后（F5 新语义；无目录落表尾）
+  await bookmarks.createDirectory({
+    parentId: props.dirId,
+    title,
+    index: bookmarks.dirSlotToApiIndex(props.dirId),
+  })
 }
 
 function cancelNewDir() {
@@ -232,17 +239,24 @@ function cancelNewDir() {
     </div>
 
     <div class="fb-table-body" :data-dir-id="dirId">
-      <BookmarkRow
-        v-for="(id, i) in bookmarkIds"
-        :key="id"
-        :row-index="i"
-        :bookmark-id="id"
-        :dragging="dragging"
-        :dimmed="draggingBookmarkId === id"
-        :highlight="highlightBookmarkId === id"
-        @pointerdown="(e) => emit('rowPointerdown', e, id)"
-      />
-      <!-- 内联新建书签行（F5）：保存才 createBookmark，取消丢弃；不带 data-row-index，不参与拖拽落点换算 -->
+      <template v-for="id in childIds" :key="id">
+        <SubdirRow
+          v-if="isDirId(id)"
+          :dir-id="id"
+          :dimmed="draggingDirId === id"
+          @pointerdown="(e) => emit('dirPointerdown', e, id)"
+          @click="emit('navigate', id)"
+        />
+        <BookmarkRow
+          v-else
+          :bookmark-id="id"
+          :dragging="dragging"
+          :dimmed="draggingBookmarkId === id"
+          :highlight="highlightBookmarkId === id"
+          @pointerdown="(e) => emit('rowPointerdown', e, id)"
+        />
+      </template>
+      <!-- 内联新建书签行（F5）：保存才 createBookmark，取消丢弃；无 data-child-id，不参与落点换算 -->
       <div v-if="creatingBookmark" class="row">
         <div class="edit-fields" @pointerdown.stop @click.stop>
           <input ref="newBmTitleRef" v-model="newBmTitle" class="edit-input" :placeholder="$t('bookmark.titlePh')" @keydown.enter="commitNewBookmark" @keydown.esc="cancelNewBookmark" />
@@ -251,15 +265,6 @@ function cancelNewDir() {
         <button type="button" class="btn ok" :title="$t('common.save')" @pointerdown.stop @click.stop="commitNewBookmark"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
         <button type="button" class="btn del" :title="$t('common.cancel')" @pointerdown.stop @click.stop="cancelNewBookmark"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
       </div>
-      <!-- 子目录行排在书签行之后（B2）；拖动本行 = 移动该子目录归属（C6） -->
-      <SubdirRow
-        v-for="id in subdirIds"
-        :key="id"
-        :dir-id="id"
-        :dimmed="draggingDirId === id"
-        @pointerdown="(e) => emit('dirPointerdown', e, id)"
-        @click="emit('navigate', id)"
-      />
       <!-- 内联新建子目录行（F5）：保存才 createDirectory，取消丢弃 -->
       <div v-if="creatingDir" class="subdir">
         <span class="icon"><FontAwesomeIcon :icon="ICONS.FOLDER" /></span>
@@ -267,7 +272,7 @@ function cancelNewDir() {
         <button type="button" class="btn ok" :title="$t('common.save')" @pointerdown.stop @click.stop="commitNewDir"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
         <button type="button" class="btn del" :title="$t('common.cancel')" @pointerdown.stop @click.stop="cancelNewDir"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
       </div>
-      <div v-if="!bookmarkIds.length && !subdirIds.length && !creatingBookmark && !creatingDir" class="empty-row">{{ $t('dir.empty') }}</div>
+      <div v-if="isEmpty && !creatingBookmark && !creatingDir" class="empty-row">{{ $t('dir.empty') }}</div>
     </div>
 
     <!-- 插入线（C2） -->
@@ -282,7 +287,7 @@ function cancelNewDir() {
       <div v-if="deleteConfirmVisible" class="modal-mask" @click="deleteConfirmVisible = false">
         <div class="modal" @click.stop>
           <p class="modal-text">
-            {{ $t('dir.deleteConfirm', { name: dir?.title, count: bookmarkIds.length + subdirIds.length }) }}
+            {{ $t('dir.deleteConfirm', { name: dir?.title, count: childIds.length }) }}
           </p>
           <div class="modal-actions">
             <button type="button" class="modal-btn" @click="deleteConfirmVisible = false">{{ $t('common.cancel') }}</button>

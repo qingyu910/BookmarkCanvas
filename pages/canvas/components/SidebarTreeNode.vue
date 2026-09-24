@@ -6,7 +6,7 @@
  * - 标签双击 -> 内联改目录名（bookmarks.renameDirectory）
  * - 删除按钮 -> bookmarks.deleteDirectory（空目录直删、非空弹确认；根目录禁用）
  * - 拖拽标签 -> 目录移动（ctx.drag，环检测在 composable）
- * 子项渲染：书签行在前、子目录在后（与 B2 一致），其间插入拖拽落点槽。
+ * 子项渲染：原始混合顺序（B2 新语义，与画布表格一致），其间插入拖拽落点槽。
  */
 import { computed, inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -33,11 +33,14 @@ const ctx = inject<SidebarCtx>('fb-sidebar-ctx')!
 const { t } = useI18n()
 
 const dir = computed(() => bookmarks.directory(props.dirId))
-const bookmarkIds = computed(() => bookmarks.childBookmarks(props.dirId))
-const subdirIds = computed(() => bookmarks.childSubdirs(props.dirId))
 const isRoot = computed(() => bookmarks.rootId === props.dirId)
 const expanded = computed(() => sidebar.isDirExpanded(props.dirId))
-const hasChildren = computed(() => bookmarkIds.value.length + subdirIds.value.length > 0)
+
+// ---- 子项显示顺序（原始混合顺序，B2 新语义）----
+// 拖拽落点按行 rect 半区换算（见 useSidebarDrag），不依赖独立槽元素。
+const displayIds = computed<string[]>(() => bookmarks.rawChildren(props.dirId))
+const isDirId = (id: string): boolean => bookmarks.tree.nodes[id]?.url == null
+const hasChildren = computed(() => displayIds.value.length > 0)
 
 // 拖拽视觉反馈
 const dropDirTarget = computed(
@@ -99,7 +102,7 @@ function onLabelPointerDown(e: PointerEvent) {
 
 // ---- 删除 ----
 const deleteConfirmVisible = ref(false)
-const isEmpty = computed(() => bookmarkIds.value.length === 0 && subdirIds.value.length === 0)
+const isEmpty = computed(() => displayIds.value.length === 0)
 
 function onRequestDelete(e: MouseEvent) {
   e.stopPropagation()
@@ -193,18 +196,14 @@ function isLeafDragSource(id: string): boolean {
   return !!d && d.kind === 'bookmark' && d.id === id
 }
 
-/** 书签叶显示名 / hover URL（集中一次取节点，避免模板内重复 getter 调用） */
-function leafLabel(i: number): string {
-  const it = bookmarks.bookmark(bookmarkIds.value[i])
+/** 书签叶显示名 / hover URL */
+function leafLabel(id: string): string {
+  const it = bookmarks.bookmark(id)
   return it?.title || it?.url || ''
 }
-function leafUrl(i: number): string {
-  return bookmarks.bookmark(bookmarkIds.value[i])?.url ?? ''
+function leafUrl(id: string): string {
+  return bookmarks.bookmark(id)?.url ?? ''
 }
-
-// ---- 子项显示顺序（书签在前、子目录在后，B2）----
-// 拖拽落点不再用独立槽元素，改由 useSidebarDrag 按行 rect 半区换算（见该 composable）。
-const displayIds = computed<string[]>(() => [...bookmarkIds.value, ...subdirIds.value])
 </script>
 
 <template>
@@ -253,21 +252,27 @@ const displayIds = computed<string[]>(() => [...bookmarkIds.value, ...subdirIds.
       </span>
     </div>
 
-    <!-- 子项（展开时）：书签在前、子目录在后（B2）；拖拽落点按行 rect 半区命中 -->
+    <!-- 子项（展开时）：原始混合顺序（B2 新语义）；拖拽落点按行 rect 半区命中 -->
     <div v-if="expanded" class="tree-children">
-      <template v-for="(id, i) in displayIds" :key="id">
-        <!-- 书签行（前 bookmarkIds.length 个） -->
+      <template v-for="id in displayIds" :key="id">
+        <!-- 子目录：递归 -->
+        <SidebarTreeNode
+          v-if="isDirId(id)"
+          :dir-id="id"
+          :depth="depth + 1"
+        />
+        <!-- 书签行（叶子） -->
         <div
-          v-if="i < bookmarkIds.length && bookmarks.bookmark(bookmarkIds[i])"
+          v-else
           class="tree-leaf"
-          :data-leaf-id="bookmarkIds[i]"
-          :class="{ 'drag-source': isLeafDragSource(bookmarkIds[i]) }"
-          @click="onBookmarkClick(bookmarkIds[i])"
-          @dblclick="(e: MouseEvent) => startBookmarkEdit(e, bookmarkIds[i])"
-          @pointerdown="(e: PointerEvent) => onBookmarkPointerDown(e, bookmarkIds[i])"
+          :data-leaf-id="id"
+          :class="{ 'drag-source': isLeafDragSource(id) }"
+          @click="onBookmarkClick(id)"
+          @dblclick="(e: MouseEvent) => startBookmarkEdit(e, id)"
+          @pointerdown="(e: PointerEvent) => onBookmarkPointerDown(e, id)"
         >
           <span class="leaf-icon"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></span>
-          <template v-if="bookmarkEditingId === bookmarkIds[i]">
+          <template v-if="bookmarkEditingId === id">
             <div class="leaf-edit" @pointerdown.stop @click.stop>
               <input v-model="bmTitleDraft" class="tree-edit-input" :placeholder="$t('bookmark.titlePh')" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" />
               <input v-model="bmUrlDraft" class="tree-edit-input" :placeholder="$t('bookmark.urlPh')" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" @blur="saveBookmarkEdit" />
@@ -276,18 +281,12 @@ const displayIds = computed<string[]>(() => [...bookmarkIds.value, ...subdirIds.
             <button type="button" class="nbtn del-btn" :title="$t('common.cancel')" @pointerdown.stop @click.stop="cancelBookmarkEdit"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
           </template>
           <template v-else>
-            <span class="leaf-name" :title="leafUrl(i)">{{ leafLabel(i) }}</span>
+            <span class="leaf-name" :title="leafUrl(id)">{{ leafLabel(id) }}</span>
             <span class="node-actions" @pointerdown.stop @click.stop>
-              <button type="button" class="nbtn del-btn" :title="$t('common.delete')" @click="(e: MouseEvent) => onBookmarkDelete(e, bookmarkIds[i])"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
+              <button type="button" class="nbtn del-btn" :title="$t('common.delete')" @click="(e: MouseEvent) => onBookmarkDelete(e, id)"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
             </span>
           </template>
         </div>
-        <!-- 子目录：递归（后 subdirIds.length 个） -->
-        <SidebarTreeNode
-          v-else-if="i >= bookmarkIds.length && i - bookmarkIds.length < subdirIds.length"
-          :dir-id="subdirIds[i - bookmarkIds.length]"
-          :depth="depth + 1"
-        />
       </template>
     </div>
   </div>
@@ -297,7 +296,7 @@ const displayIds = computed<string[]>(() => [...bookmarkIds.value, ...subdirIds.
     <div v-if="deleteConfirmVisible" class="modal-mask" @click="deleteConfirmVisible = false">
       <div class="modal" @click.stop>
         <p class="modal-text">
-          {{ $t('dir.deleteConfirm', { name: dir?.title, count: bookmarkIds.length + subdirIds.length }) }}
+          {{ $t('dir.deleteConfirm', { name: dir?.title, count: displayIds.length }) }}
         </p>
         <div class="modal-actions">
           <button type="button" class="modal-btn" @click="deleteConfirmVisible = false">{{ $t('common.cancel') }}</button>

@@ -21,8 +21,6 @@ const props = defineProps<{
   dimmed?: boolean
   /** 侧边栏定位时高亮本行（闪烁） */
   highlight?: boolean
-  /** 在父列表中的下标，用于拖拽命中检测（显式传 prop，避免多根节点丢失 fallthrough） */
-  rowIndex: number
 }>()
 
 const emit = defineEmits<{ pointerdown: [e: PointerEvent] }>()
@@ -191,7 +189,6 @@ function onRowAuxClick(e: MouseEvent) {
     class="row"
     :class="{ 'being-dragged': dimmed, highlight }"
     :data-status="status"
-    :data-row-index="rowIndex"
     :data-child-id="bookmarkId"
     :title="hoverTitle"
     @pointerdown="(e) => emit('pointerdown', e)"
