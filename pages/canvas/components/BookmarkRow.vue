@@ -3,7 +3,7 @@
  * 书签行（B4）：标题 + URL（限宽截断，悬浮完整链接）+ 连通性按钮 + 删除按钮。
  * 连通性/删除按钮不触发拖拽（C4）：pointerdown stopPropagation。
  */
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useConnectivityStore } from '../../../src/stores/connectivity'
@@ -29,7 +29,7 @@ const bookmarks = useBookmarksStore()
 const connectivity = useConnectivityStore()
 const toast = useToastStore()
 const settings = useSettingsStore()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 /** 删除确认弹窗状态 */
 const confirmVisible = ref(false)
@@ -87,21 +87,65 @@ const redirectInfo = computed<{ kind: 'remap' | 'redirect'; finalUrl: string } |
   if (isRedirected(item.value.url, finalUrl) && finalUrl) return { kind: 'redirect', finalUrl }
   return null
 })
-/** 行 hover 提示：重定向信息优先，否则完整 URL */
-const hoverTitle = computed(() => {
-  const r = redirectInfo.value
-  if (r) return t('conn.reachableJumped', { url: r.finalUrl })
-  return item.value?.url ?? ''
+// ---- 悬浮信息卡（I 域扩展）：展示标题/完整 URL/收藏时间/连通性，Teleport 到 body ----
+const cardVisible = ref(false)
+const cardX = ref(0)
+const cardY = ref(0)
+let cardTimer: ReturnType<typeof setTimeout> | null = null
+
+/** 收藏时间（dateAdded，毫秒）；0 视为未知 */
+const addedAtText = computed(() => {
+  const ts = item.value?.dateAdded ?? 0
+  if (!ts) return '—'
+  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(ts)
 })
 
-/** D1：逐条按点击触发 */
+/** 卡片内的连通性状态文案（五态） */
+const statusText = computed(() => {
+  switch (status.value) {
+    case 'reachable':
+      return t('conn.reachable')
+    case 'unreachable':
+      return t('conn.unreachable')
+    case 'uncertain':
+      return t('conn.uncertain')
+    case 'checking':
+      return t('conn.checking')
+    default:
+      return t('conn.pending')
+  }
+})
+
+/** 进入行：记录锚点（视口内夹取），延迟 300ms 显示，避免扫过时闪烁 */
+function onCardEnter(e: MouseEvent) {
+  cardX.value = Math.max(8, Math.min(e.clientX + 14, window.innerWidth - 336))
+  cardY.value = Math.max(8, Math.min(e.clientY + 16, window.innerHeight - 176))
+  if (cardTimer) clearTimeout(cardTimer)
+  cardTimer = setTimeout(() => (cardVisible.value = true), 300)
+}
+
+/** 离开行：立即隐藏 */
+function onCardLeave() {
+  if (cardTimer) {
+    clearTimeout(cardTimer)
+    cardTimer = null
+  }
+  cardVisible.value = false
+}
+
+onBeforeUnmount(() => {
+  if (cardTimer) clearTimeout(cardTimer)
+})
+
+/** D1：逐条按点击触发；已有结果时再次点击 = 强制重检（忽略会话缓存） */
 async function onCheckClick(e: PointerEvent) {
   e.stopPropagation()
   if (!item.value) return
   const url = item.value.url
   if (status.value === 'checking') return
+  const force = status.value !== 'pending'
   // 先置 checking（缓存层会在 check 内处理），触发图标切换
-  await connectivity.check(url)
+  await connectivity.check(url, force)
 }
 
 /** E1：删除书签（store action：乐观更新 + chrome.bookmarks.remove + 失败回滚 + toast） */
@@ -153,15 +197,17 @@ const checkIcon = computed<IconDefinition>(() => {
   }
   return STATUS_ICON[status.value]
 })
-/** 连通性按钮 title */
+/** 连通性按钮 title：final 态提示可重检 */
 const checkTitle = computed(() => {
   if (status.value === 'checking') return t('conn.checking')
   if (status.value === 'pending') return t('conn.check')
-  if (status.value === 'unreachable') return t('conn.unreachable')
-  if (status.value === 'uncertain') return t('conn.uncertain')
-  const r = redirectInfo.value
-  if (r) return t('conn.reachableRedirect', { url: r.finalUrl })
-  return t('conn.reachable')
+  const stateText =
+    status.value === 'unreachable'
+      ? t('conn.unreachable')
+      : status.value === 'uncertain'
+        ? t('conn.uncertain')
+        : t('conn.reachable')
+  return `${stateText} · ${t('conn.recheck')}`
 })
 
 /** 单击书签行 -> 新标签页打开（前台）；编辑态不跳转 */
@@ -190,8 +236,9 @@ function onRowAuxClick(e: MouseEvent) {
     :class="{ 'being-dragged': dimmed, highlight }"
     :data-status="status"
     :data-child-id="bookmarkId"
-    :title="hoverTitle"
     @pointerdown="(e) => emit('pointerdown', e)"
+    @mouseenter="onCardEnter"
+    @mouseleave="onCardLeave"
     @click="onRowClick"
     @auxclick="onRowAuxClick"
   >
@@ -203,8 +250,8 @@ function onRowAuxClick(e: MouseEvent) {
         <input v-model="titleDraft" class="edit-input" :placeholder="$t('bookmark.titlePh')" @keydown.enter="saveEdit" @keydown.esc="cancelEdit" />
         <input v-model="urlDraft" class="edit-input" :placeholder="$t('bookmark.urlPh')" @keydown.enter="saveEdit" @keydown.esc="cancelEdit" />
       </div>
-      <button type="button" class="btn ok" :title="$t('common.save')" @pointerdown.stop @click.stop="saveEdit"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
-      <button type="button" class="btn del" :title="$t('common.cancel')" @pointerdown.stop @click.stop="cancelEdit"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
+      <button type="button" class="btn ok" :title="$t('common.save')" :aria-label="$t('common.save')" @pointerdown.stop @click.stop="saveEdit"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
+      <button type="button" class="btn del" :title="$t('common.cancel')" :aria-label="$t('common.cancel')" @pointerdown.stop @click.stop="cancelEdit"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
     </template>
 
     <!-- 普通模式 -->
@@ -218,6 +265,7 @@ function onRowAuxClick(e: MouseEvent) {
         class="btn check"
         :data-redirect="redirectInfo ? '1' : null"
         :title="checkTitle"
+        :aria-label="checkTitle"
         :disabled="status === 'checking'"
         @pointerdown="onCheckClick"
         @click.stop
@@ -225,14 +273,35 @@ function onRowAuxClick(e: MouseEvent) {
       >
         <span :class="{ spin: status === 'checking' }"><FontAwesomeIcon :icon="checkIcon" /></span>
       </button>
-      <button type="button" class="btn edit" :title="$t('bookmark.editTitle')" @pointerdown.stop @click.stop="startEdit">
+      <button type="button" class="btn edit" :title="$t('bookmark.editTitle')" :aria-label="$t('bookmark.editTitle')" @pointerdown.stop @click.stop="startEdit">
         <FontAwesomeIcon :icon="ICONS.EDIT" />
       </button>
-      <button type="button" class="btn del" :title="$t('common.delete')" @pointerdown="onDeleteClick" @click.stop @auxclick.stop>
+      <button type="button" class="btn del" :title="$t('common.delete')" :aria-label="$t('common.delete')" @pointerdown="onDeleteClick" @click.stop @auxclick.stop>
         <FontAwesomeIcon :icon="ICONS.DELETE" />
       </button>
     </template>
   </div>
+
+  <!-- 悬浮信息卡：标题 / 完整 URL / 收藏时间 / 连通性（含跳转信息）；pointer-events:none 不挡交互 -->
+  <Teleport to="body">
+    <div
+      v-if="cardVisible && item"
+      class="bm-hover-card"
+      :style="{ left: `${cardX}px`, top: `${cardY}px` }"
+    >
+      <div class="hc-title">{{ item.title || item.url }}</div>
+      <div class="hc-url">{{ item.url }}</div>
+      <div class="hc-meta">
+        <span class="hc-label">{{ $t('bookmark.tipAdded') }}</span>
+        <span>{{ addedAtText }}</span>
+      </div>
+      <div class="hc-meta">
+        <span class="hc-label">{{ $t('conn.statusLabel') }}</span>
+        <span class="hc-status" :data-status="status">{{ statusText }}</span>
+        <span v-if="redirectInfo" class="hc-redirect">{{ $t('conn.jumpedTo', { url: redirectInfo.finalUrl }) }}</span>
+      </div>
+    </div>
+  </Teleport>
 
   <!-- 删除确认弹窗：Teleport 到 body，避免被画布 transform 容器影响 -->
   <Teleport to="body">

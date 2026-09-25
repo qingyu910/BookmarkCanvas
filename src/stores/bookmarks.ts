@@ -303,6 +303,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
         index: (this.tree.childIds[node.parentId] ?? []).indexOf(id),
         title: node.title,
         url: node.url,
+        dateAdded: node.dateAdded,
       }
       // 回收站快照（旁路；失败不阻塞删除）
       let trashId: string | null = null
@@ -331,6 +332,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
           url: snapshot.url,
           index: snapshot.index,
           path: '',
+          dateAdded: snapshot.dateAdded,
         }
         this.insertNode(id, snapshot.parentId, snapshot.index)
         useToastStore().show(i18n.global.t('toast.deleteFailed', { title: snapshot.title }))
@@ -421,6 +423,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
         url: input.url,
         index,
         path: '',
+        dateAdded: Date.now(),
       }
       this.insertNode(tempId, input.parentId, index)
       try {
@@ -436,6 +439,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
           title: created.title,
           url: created.url ?? input.url,
           path: '',
+          dateAdded: created.dateAdded ?? Date.now(),
         })
       } catch (e) {
         console.warn('[BookmarkCanvas] 新建书签失败，回滚:', e)
@@ -461,6 +465,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
         url: null,
         index,
         path: '',
+        dateAdded: Date.now(),
       }
       this.tree.nodes[tempId] = node
       this.tree.childIds[tempId] = []
@@ -479,6 +484,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
           url: null,
           index,
           path: '',
+          dateAdded: created.dateAdded ?? Date.now(),
         }
         realNode.path = dirPathOf(this.tree.nodes, realNode)
         this.tree.childIds[created.id] = []
@@ -498,7 +504,14 @@ export const useBookmarksStore = defineStore('bookmarks', {
      * 此时仅摘除临时节点，避免真实 id 重复插入。 */
     swapTempNode(
       tempId: string,
-      real: { id: string; parentId: string | null; title: string; url: string | null; path: string },
+      real: {
+        id: string
+        parentId: string | null
+        title: string
+        url: string | null
+        path: string
+        dateAdded?: number
+      },
     ): string {
       const list = this.tree.childIds[real.parentId ?? ''] ?? []
       const at = list.indexOf(tempId)
@@ -516,6 +529,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
         url: real.url,
         index: at >= 0 ? at : 0,
         path: real.path,
+        dateAdded: real.dateAdded ?? 0,
       }
       return real.id
     },
@@ -573,6 +587,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
       title: string
       url?: string
       index?: number
+      dateAdded?: number
     }) {
       const parentId = node.parentId ?? ''
       const existing = this.tree.nodes[node.id]
@@ -580,6 +595,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
         // 幂等分支：store action 乐观创建后事件回包，或重复事件
         existing.title = node.title
         if (existing.url != null && typeof node.url === 'string') existing.url = node.url
+        if (typeof node.dateAdded === 'number' && node.dateAdded > 0) existing.dateAdded = node.dateAdded
         // 仅非根节点需校正位置（detachNode/insertNode 假定 parentId 为字符串键；
         // 根节点 parentId 为 null，与 flattenTree 一致不登记到任何 childIds）
         if (parentId) {
@@ -598,6 +614,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
         url: isBookmark ? (node.url as string) : null,
         index: node.index ?? 0,
         path: '',
+        dateAdded: node.dateAdded ?? 0,
       }
       if (!isBookmark) {
         created.path = dirPathOf(this.tree.nodes, created)
@@ -617,7 +634,14 @@ export const useBookmarksStore = defineStore('bookmarks', {
     /** 挂载所有事件监听（画布打开期间，F4）。返回解绑函数 */
     attachListeners(): () => void {
       const onCreated = (id: string, node: chrome.bookmarks.BookmarkTreeNode) => {
-        this.reconcileCreated({ id, parentId: node.parentId, title: node.title, url: node.url, index: node.index })
+        this.reconcileCreated({
+          id,
+          parentId: node.parentId,
+          title: node.title,
+          url: node.url,
+          index: node.index,
+          dateAdded: node.dateAdded,
+        })
       }
       const onMoved = (id: string, info: chrome.bookmarks.BookmarkMoveInfo) => {
         this.reconcileMoved(id, { parentId: info.parentId, index: info.index })

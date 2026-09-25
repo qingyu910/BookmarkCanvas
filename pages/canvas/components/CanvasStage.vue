@@ -3,7 +3,7 @@
  * 画布舞台（A2/A6）：全屏根元素 + 单一 transform 容器承载所有目录表。
  * 平移缩放事件与拖拽事件在此汇合。
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCanvasTransform } from '../composables/useCanvasTransform'
 import { useDragAndDrop } from '../composables/useDragAndDrop'
@@ -11,32 +11,39 @@ import { useSidebarDrag } from '../composables/useSidebarDrag'
 import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { usePositionsStore } from '../../../src/stores/positions'
 import { useViewportStore } from '../../../src/stores/viewport'
-import { useThemeStore } from '../../../src/stores/theme'
 import { useSettingsStore } from '../../../src/stores/settings'
 import { useSidebarStore } from '../../../src/stores/sidebar'
 import { useTrashStore } from '../../../src/stores/trash'
+import { useDedupeStore } from '../../../src/stores/dedupe'
+import { useIoStore } from '../../../src/stores/io'
 import { useToastStore } from '../../../src/stores/toast'
 import { TABLE_WIDTH, TABLE_HEIGHT, columnLayout, randomLayout, type TablePos } from '../../../src/lib/layout'
 import { searchBookmarks } from '../../../src/lib/search'
 import { collectEmptyDirs } from '../../../src/lib/cleanup'
 import DirectoryTable from './DirectoryTable.vue'
 import CanvasControls from './CanvasControls.vue'
+import ViewControls from './ViewControls.vue'
 import ToastHost from './ToastHost.vue'
 import Sidebar from './Sidebar.vue'
 import TrashView from './TrashView.vue'
+import DedupeView from './DedupeView.vue'
+import ImportPreviewModal from './ImportPreviewModal.vue'
 import SearchBox from './SearchBox.vue'
 
 const bookmarks = useBookmarksStore()
 const positions = usePositionsStore()
 const viewport = useViewportStore()
-const theme = useThemeStore()
 const settings = useSettingsStore()
 const sidebar = useSidebarStore()
 const trash = useTrashStore()
+const dedupe = useDedupeStore()
+const io = useIoStore()
 const toastStore = useToastStore()
 const { t } = useI18n()
 
 const trashOpen = ref(false)
+const dedupeOpen = ref(false)
+const importOpen = ref(false)
 
 const rootEl = ref<HTMLElement | null>(null)
 const transform = useCanvasTransform(() => rootEl.value)
@@ -229,8 +236,8 @@ function expandAncestors(dirId: string) {
 const highlightBookmarkId = ref<string | null>(null)
 let highlightTimer: ReturnType<typeof setTimeout> | null = null
 
-/** 侧边栏单击书签：定位到父目录表（前置层级）+ 闪烁高亮该行 */
-function onLocateBookmark(id: string) {
+/** 侧边栏单击书签：定位到父目录表（前置层级）+ 闪烁高亮该行；revealInTree 时同步展开并揭示侧边栏树中对应叶 */
+function onLocateBookmark(id: string, revealInTree = false) {
   const it = bookmarks.bookmark(id)
   if (!it) return
   expandAncestors(it.parentId)
@@ -243,6 +250,20 @@ function onLocateBookmark(id: string) {
     highlightBookmarkId.value = null
     highlightTimer = null
   }, 1800)
+  if (revealInTree) void revealLeafInSidebar(id)
+}
+
+/** 搜索定位联动侧边栏：树展开后（nextTick 等 DOM 更新）滚动到对应书签叶并闪烁提示 */
+async function revealLeafInSidebar(id: string) {
+  await nextTick()
+  const el = document.querySelector(`[data-leaf-id="${CSS.escape(id)}"]`)
+  if (!(el instanceof HTMLElement)) return
+  el.scrollIntoView({ block: 'nearest' })
+  // 重触发动画：先移除类，强制回流后再加回
+  el.classList.remove('locate-flash')
+  void el.offsetWidth
+  el.classList.add('locate-flash')
+  setTimeout(() => el.classList.remove('locate-flash'), 1800)
 }
 
 // ---- 搜索书签（I 域，常驻）----
@@ -290,14 +311,14 @@ function onSearchQuery(q: string) {
     viewportSnapshot = { scale: transform.state.scale, tx: transform.state.tx, ty: transform.state.ty }
     transform.setPersistSuspended(true)
   }
-  if (searchMatches.value.length) onLocateBookmark(searchMatches.value[0])
+  if (searchMatches.value.length) onLocateBookmark(searchMatches.value[0], true)
 }
 
 /** ↑/↓：切换匹配项，画布逐步跟随 */
 function onSearchSelect(index: number) {
   if (!searchMatches.value.length) return
   searchActive.value = index
-  onLocateBookmark(searchMatches.value[index])
+  onLocateBookmark(searchMatches.value[index], true)
 }
 
 /** Ctrl+F 聚焦搜索框（I1，常驻）；输入框内的按键由 SearchBox 自行处理 */
@@ -347,21 +368,34 @@ async function performCleanup() {
   }
   toastStore.show(t('cleanup.done', { count: done }))
 }
+
+// ---- 去重（K 域）与导入导出（L 域）----
+
+/** 进入去重视图时清态，保证每次都从「开始检测」开始 */
+function openDedupe() {
+  dedupe.reset()
+  dedupeOpen.value = true
+}
+
+function closeDedupe() {
+  dedupeOpen.value = false
+  dedupe.reset()
+}
+
+/** 选中导入文件后先解析预览；成功开弹窗，失败按错误类型 toast */
+function onImportText(text: string) {
+  io.loadPreview(text)
+  if (io.previewError) {
+    toastStore.show(t(`io.${io.previewError}`), 'error')
+    return
+  }
+  importOpen.value = true
+}
 </script>
 
 <template>
   <div class="stage-wrap">
     <Sidebar :drag="sidebarDrag" @locate="onLocateDir" @locate-bookmark="onLocateBookmark" />
-
-    <SearchBox
-      ref="searchBoxRef"
-      :active="searchActive"
-      :total="searchMatches.length"
-      @query="onSearchQuery"
-      @select="onSearchSelect"
-      @confirm="confirmSearch"
-      @cancel="cancelSearch"
-    />
 
     <div ref="rootEl" class="stage" :class="{ panning }">
       <div class="world" :style="containerStyle">
@@ -386,23 +420,6 @@ async function performCleanup() {
         />
       </div>
 
-      <CanvasControls
-        :scale="transform.state.scale"
-        :theme="theme.theme"
-        :skip-delete-confirm="settings.skipDeleteConfirm"
-        :trash-count="trash.count"
-        @zoom-in="() => transform.zoomStep(1.2)"
-        @zoom-out="() => transform.zoomStep(1 / 1.2)"
-        @reset="resetView"
-        @fit="fitContent"
-        @toggle-theme="theme.toggle"
-        @relayout="relayout"
-        @shuffle="shuffle"
-        @toggle-delete-confirm="settings.toggleDeleteConfirm"
-        @open-trash="trashOpen = true"
-        @request-cleanup="requestCleanup"
-      />
-
       <!-- 拖拽幽灵（C2/C6）：行样式的拖拽副本，跟随光标（屏幕坐标）；目录拖拽无 url，仅显示标题 -->
       <div v-if="dndGhost" class="ghost" :style="{ left: `${dndGhost.x + 12}px`, top: `${dndGhost.y + 12}px` }">
         <div class="ghost-title">{{ dndGhost.text }}</div>
@@ -412,8 +429,49 @@ async function performCleanup() {
       <ToastHost />
     </div>
 
+    <!-- 右上角簇：搜索框紧贴操作栏（I1 布局调整） -->
+    <div class="top-right">
+      <SearchBox
+        ref="searchBoxRef"
+        :active="searchActive"
+        :total="searchMatches.length"
+        @query="onSearchQuery"
+        @select="onSearchSelect"
+        @confirm="confirmSearch"
+        @cancel="cancelSearch"
+      />
+
+      <CanvasControls
+        :skip-delete-confirm="settings.skipDeleteConfirm"
+        :trash-count="trash.count"
+        @toggle-delete-confirm="settings.toggleDeleteConfirm"
+        @open-trash="trashOpen = true"
+        @request-cleanup="requestCleanup"
+        @open-dedupe="openDedupe"
+        @import-text="onImportText"
+        @export="(kind) => io.download(kind)"
+      />
+    </div>
+
+    <!-- 视图布局控件（右下角，A5 拆分）：缩放 / 复位 / 适应 / 重排 / 打乱 -->
+    <ViewControls
+      :scale="transform.state.scale"
+      @zoom-in="() => transform.zoomStep(1.2)"
+      @zoom-out="() => transform.zoomStep(1 / 1.2)"
+      @reset="resetView"
+      @fit="fitContent"
+      @relayout="relayout"
+      @shuffle="shuffle"
+    />
+
     <!-- 回收站全屏覆盖视图（不跳转、不离开画布） -->
     <TrashView v-if="trashOpen" @close="trashOpen = false" />
+
+    <!-- 去重全屏覆盖视图（K 域，交互对齐回收站） -->
+    <DedupeView v-if="dedupeOpen" @close="closeDedupe" />
+
+    <!-- 导入预览弹窗（L4） -->
+    <ImportPreviewModal v-if="importOpen" @close="importOpen = false" />
 
     <!-- 清除空目录确认弹窗（J2）：列出将删清单，超 8 条折叠计数 -->
     <Teleport to="body">

@@ -66,7 +66,7 @@ function onKeydown(e: KeyboardEvent) {
     />
     <span v-if="total > 0" class="counter">{{ $t('search.counter', { active: active + 1, total }) }}</span>
     <span v-else class="counter muted">{{ $t('search.noResult') }}</span>
-    <button type="button" class="btn" :title="t('search.close')" @click="emit('cancel')">
+    <button type="button" class="btn" :title="t('search.close')" :aria-label="t('search.close')" @click="emit('cancel')">
       <FontAwesomeIcon :icon="ICONS.CANCEL" />
     </button>
   </div>

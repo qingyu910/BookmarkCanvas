@@ -144,10 +144,13 @@ export class ConnectivityCache {
     this.states.set(url, { state, finalUrl })
   }
 
-  /** 缓存命中直接返回；未命中且无 in-flight 则执行 check */
-  async check(url: string, checkFn: (url: string) => Promise<CheckResult>): Promise<CheckResult> {
+  /**
+   * 缓存命中直接返回；未命中且无 in-flight 则执行 check。
+   * force = true 时跳过缓存命中（强制重检），但仍复用 in-flight 去重，重复点击安全。
+   */
+  async check(url: string, checkFn: (url: string) => Promise<CheckResult>, force = false): Promise<CheckResult> {
     const cached = this.states.get(url)
-    if (cached && cached.state !== 'pending' && cached.state !== 'checking') {
+    if (!force && cached && cached.state !== 'pending' && cached.state !== 'checking') {
       return { reachable: cached.state === 'reachable', finalUrl: cached.finalUrl, uncertain: cached.state === 'uncertain' }
     }
 

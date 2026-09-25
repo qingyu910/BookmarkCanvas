@@ -14,7 +14,7 @@ function buildTree(
       id, parentId,
       title: titles[id] ?? id,
       url: isDir ? null : (urls[id] ?? 'https://example.com'),
-      index: 0, path: '',
+      index: 0, path: '', dateAdded: 0,
     }
   }
   for (const [id, parentId] of spec) {

@@ -247,8 +247,8 @@ function leafUrl(id: string): string {
       />
       <span v-else class="dir-name" :title="dir.path">{{ dir.title || $t('common.untitled') }}</span>
       <span v-if="!isRoot" class="node-actions" @pointerdown.stop @click.stop>
-        <button type="button" class="nbtn edit-btn" :title="$t('common.rename')" @click="startEdit"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
-        <button type="button" class="nbtn del-btn" :title="$t('common.delete')" @click="onRequestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
+        <button type="button" class="nbtn edit-btn" :title="$t('common.rename')" :aria-label="$t('common.rename')" @click="startEdit"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
+        <button type="button" class="nbtn del-btn" :title="$t('common.delete')" :aria-label="$t('common.delete')" @click="onRequestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
       </span>
     </div>
 
@@ -277,13 +277,13 @@ function leafUrl(id: string): string {
               <input v-model="bmTitleDraft" class="tree-edit-input" :placeholder="$t('bookmark.titlePh')" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" />
               <input v-model="bmUrlDraft" class="tree-edit-input" :placeholder="$t('bookmark.urlPh')" @keydown.enter="saveBookmarkEdit" @keydown.esc="cancelBookmarkEdit" @blur="saveBookmarkEdit" />
             </div>
-            <button type="button" class="nbtn ok-btn" :title="$t('common.save')" @pointerdown.stop @click.stop="saveBookmarkEdit"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
-            <button type="button" class="nbtn del-btn" :title="$t('common.cancel')" @pointerdown.stop @click.stop="cancelBookmarkEdit"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
+            <button type="button" class="nbtn ok-btn" :title="$t('common.save')" :aria-label="$t('common.save')" @pointerdown.stop @click.stop="saveBookmarkEdit"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
+            <button type="button" class="nbtn del-btn" :title="$t('common.cancel')" :aria-label="$t('common.cancel')" @pointerdown.stop @click.stop="cancelBookmarkEdit"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
           </template>
           <template v-else>
             <span class="leaf-name" :title="leafUrl(id)">{{ leafLabel(id) }}</span>
             <span class="node-actions" @pointerdown.stop @click.stop>
-              <button type="button" class="nbtn del-btn" :title="$t('common.delete')" @click="(e: MouseEvent) => onBookmarkDelete(e, id)"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
+              <button type="button" class="nbtn del-btn" :title="$t('common.delete')" :aria-label="$t('common.delete')" @click="(e: MouseEvent) => onBookmarkDelete(e, id)"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
             </span>
           </template>
         </div>

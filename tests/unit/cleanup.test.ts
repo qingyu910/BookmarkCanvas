@@ -7,7 +7,7 @@ function buildTree(spec: [string, string | null, boolean][]): BookmarkTree {
   const nodes: Record<string, BookmarkNode> = {}
   const childIds: Record<string, string[]> = {}
   for (const [id, parentId, isDir] of spec) {
-    nodes[id] = { id, parentId, title: id, url: isDir ? null : 'https://example.com', index: 0, path: '' }
+    nodes[id] = { id, parentId, title: id, url: isDir ? null : 'https://example.com', index: 0, path: '', dateAdded: 0 }
   }
   for (const [id, parentId] of spec) {
     if (parentId === null) continue // 根不登记到任何 childIds

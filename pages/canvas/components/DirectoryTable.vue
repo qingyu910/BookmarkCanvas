@@ -226,13 +226,13 @@ function cancelNewDir() {
         />
         <span v-else class="title" :title="dir?.title">{{ dir?.title || $t('common.untitled') }}</span>
         <span class="header-actions" @pointerdown.stop>
-          <button type="button" :title="$t('dir.newBookmark')" class="hbtn" @pointerdown.stop="startNewBookmark"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></button>
-          <button type="button" :title="$t('dir.newSubdir')" class="hbtn" @pointerdown.stop="startNewDir"><FontAwesomeIcon :icon="ICONS.FOLDER" /></button>
-          <button type="button" :title="batchChecking ? $t('conn.batchChecking') : $t('conn.batchCheck')" class="hbtn" @click="checkAll">
+          <button type="button" :title="$t('dir.newBookmark')" :aria-label="$t('dir.newBookmark')" class="hbtn" @pointerdown.stop="startNewBookmark"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></button>
+          <button type="button" :title="$t('dir.newSubdir')" :aria-label="$t('dir.newSubdir')" class="hbtn" @pointerdown.stop="startNewDir"><FontAwesomeIcon :icon="ICONS.FOLDER" /></button>
+          <button type="button" :title="batchChecking ? $t('conn.batchChecking') : $t('conn.batchCheck')" :aria-label="batchChecking ? $t('conn.batchChecking') : $t('conn.batchCheck')" class="hbtn" @click="checkAll">
             <span :class="{ spin: batchChecking }"><FontAwesomeIcon :icon="batchChecking ? ICONS.STATUS_CHECKING : ICONS.CHECK_ALL" /></span>
           </button>
-          <button v-if="!isRoot" type="button" :title="$t('common.rename')" class="hbtn" @click="startEditName"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
-          <button v-if="!isRoot" type="button" :title="$t('common.delete')" class="hbtn" @click="onRequestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
+          <button v-if="!isRoot" type="button" :title="$t('common.rename')" :aria-label="$t('common.rename')" class="hbtn" @click="startEditName"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
+          <button v-if="!isRoot" type="button" :title="$t('common.delete')" :aria-label="$t('common.delete')" class="hbtn" @click="onRequestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
         </span>
       </div>
       <span class="path" :title="dir?.path">{{ dir?.path || '—' }}</span>
@@ -262,15 +262,15 @@ function cancelNewDir() {
           <input ref="newBmTitleRef" v-model="newBmTitle" class="edit-input" :placeholder="$t('bookmark.titlePh')" @keydown.enter="commitNewBookmark" @keydown.esc="cancelNewBookmark" />
           <input v-model="newBmUrl" class="edit-input" :placeholder="$t('bookmark.urlPh')" @keydown.enter="commitNewBookmark" @keydown.esc="cancelNewBookmark" />
         </div>
-        <button type="button" class="btn ok" :title="$t('common.save')" @pointerdown.stop @click.stop="commitNewBookmark"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
-        <button type="button" class="btn del" :title="$t('common.cancel')" @pointerdown.stop @click.stop="cancelNewBookmark"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
+        <button type="button" class="btn ok" :title="$t('common.save')" :aria-label="$t('common.save')" @pointerdown.stop @click.stop="commitNewBookmark"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
+        <button type="button" class="btn del" :title="$t('common.cancel')" :aria-label="$t('common.cancel')" @pointerdown.stop @click.stop="cancelNewBookmark"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
       </div>
       <!-- 内联新建子目录行（F5）：保存才 createDirectory，取消丢弃 -->
       <div v-if="creatingDir" class="subdir">
         <span class="icon"><FontAwesomeIcon :icon="ICONS.FOLDER" /></span>
         <input ref="newDirTitleRef" v-model="newDirTitle" class="edit-input" :placeholder="$t('common.untitled')" @keydown.enter="commitNewDir" @keydown.esc="cancelNewDir" />
-        <button type="button" class="btn ok" :title="$t('common.save')" @pointerdown.stop @click.stop="commitNewDir"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
-        <button type="button" class="btn del" :title="$t('common.cancel')" @pointerdown.stop @click.stop="cancelNewDir"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
+        <button type="button" class="btn ok" :title="$t('common.save')" :aria-label="$t('common.save')" @pointerdown.stop @click.stop="commitNewDir"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
+        <button type="button" class="btn del" :title="$t('common.cancel')" :aria-label="$t('common.cancel')" @pointerdown.stop @click.stop="cancelNewDir"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
       </div>
       <div v-if="isEmpty && !creatingBookmark && !creatingDir" class="empty-row">{{ $t('dir.empty') }}</div>
     </div>

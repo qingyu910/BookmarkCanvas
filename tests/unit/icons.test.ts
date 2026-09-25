@@ -39,10 +39,15 @@ const EXPECTED_KEYS = [
   'BROOM',
   'LIST_VIEW',
   'GRID_VIEW',
+  'CLONE',
+  'UNIQUE',
+  'IMPORT',
+  'EXPORT',
+  'KEEP',
 ] as const
 
 describe('ICONS 常量表', () => {
-  it('包含全部 36 个槽位，无多余键', () => {
+  it('包含全部 41 个槽位，无多余键', () => {
     expect(Object.keys(ICONS).sort()).toEqual([...EXPECTED_KEYS].sort())
   })
 
@@ -52,6 +57,15 @@ describe('ICONS 常量表', () => {
       expect(value, name).toHaveProperty('iconName')
       expect(value, name).toHaveProperty('icon')
       expect(Array.isArray(value.icon), name).toBe(true)
+    }
+  })
+
+  it('不同槽位不复用同一图标（防复制粘贴选重）', () => {
+    const seen = new Map<string, string>()
+    for (const [name, value] of Object.entries(ICONS)) {
+      const key = `${value.prefix}:${value.iconName}`
+      expect(seen.has(key), `${name} 与 ${seen.get(key)} 共用 ${key}`).toBe(false)
+      seen.set(key, name)
     }
   })
 })

@@ -174,7 +174,7 @@ function openEntryUrl(e: { subtree: { url: string | null } }) {
   <div class="trash-overlay">
     <!-- 头部 -->
     <header class="trash-head">
-      <button type="button" class="trash-back" :title="$t('trash.back')" @click="emit('close')">
+      <button type="button" class="trash-back" :title="$t('trash.back')" :aria-label="$t('trash.back')" @click="emit('close')">
         <FontAwesomeIcon :icon="ICONS.SIDEBAR_HIDE" />
       </button>
       <div class="trash-title">
@@ -217,6 +217,7 @@ function openEntryUrl(e: { subtree: { url: string | null } }) {
           class="view-btn"
           :class="{ active: trash.view === 'list' }"
           :title="$t('trash.viewList')"
+          :aria-label="$t('trash.viewList')"
           @click="trash.setView('list')"
         >
           <FontAwesomeIcon :icon="ICONS.LIST_VIEW" />
@@ -226,6 +227,7 @@ function openEntryUrl(e: { subtree: { url: string | null } }) {
           class="view-btn"
           :class="{ active: trash.view === 'grid' }"
           :title="$t('trash.viewGrid')"
+          :aria-label="$t('trash.viewGrid')"
           @click="trash.setView('grid')"
         >
           <FontAwesomeIcon :icon="ICONS.GRID_VIEW" />
@@ -281,10 +283,10 @@ function openEntryUrl(e: { subtree: { url: string | null } }) {
           </div>
 
           <div class="trash-item-actions">
-            <button type="button" class="tbtn restore" :title="$t('trash.restore')" @click="restoreOne(e.id)">
+            <button type="button" class="tbtn restore" :title="$t('trash.restore')" :aria-label="$t('trash.restore')" @click="restoreOne(e.id)">
               <FontAwesomeIcon :icon="ICONS.RESTORE" />
             </button>
-            <button type="button" class="tbtn purge" :title="$t('trash.purge')" @click="askPurgeOne(e.id, itemTitle(e))">
+            <button type="button" class="tbtn purge" :title="$t('trash.purge')" :aria-label="$t('trash.purge')" @click="askPurgeOne(e.id, itemTitle(e))">
               <FontAwesomeIcon :icon="ICONS.DELETE" />
             </button>
           </div>
@@ -305,10 +307,10 @@ function openEntryUrl(e: { subtree: { url: string | null } }) {
             <input type="checkbox" :checked="selected.has(e.id)" @change="toggleSelect(e.id)" />
           </label>
           <div class="grid-actions">
-            <button type="button" class="tbtn restore" :title="$t('trash.restore')" @click.stop="restoreOne(e.id)">
+            <button type="button" class="tbtn restore" :title="$t('trash.restore')" :aria-label="$t('trash.restore')" @click.stop="restoreOne(e.id)">
               <FontAwesomeIcon :icon="ICONS.RESTORE" />
             </button>
-            <button type="button" class="tbtn purge" :title="$t('trash.purge')" @click.stop="askPurgeOne(e.id, itemTitle(e))">
+            <button type="button" class="tbtn purge" :title="$t('trash.purge')" :aria-label="$t('trash.purge')" @click.stop="askPurgeOne(e.id, itemTitle(e))">
               <FontAwesomeIcon :icon="ICONS.DELETE" />
             </button>
           </div>

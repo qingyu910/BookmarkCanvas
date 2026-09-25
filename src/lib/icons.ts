@@ -15,12 +15,16 @@ import {
   faBolt,
   faBookmark,
   faBroom,
+  faCheckDouble,
   faCheck,
   faChevronRight,
   faCircleCheck,
   faCircleQuestion,
   faCircleXmark,
+  faClone,
   faExpand,
+  faFileExport,
+  faFileImport,
   faFolder,
   faGlobe,
   faGrip,
@@ -39,6 +43,7 @@ import {
   faSpinner,
   faSun,
   faTableCellsLarge,
+  faThumbTack,
   faTrashCan,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons'
@@ -80,4 +85,9 @@ export const ICONS = {
   BROOM: faBroom, // 清除空目录
   LIST_VIEW: faList, // 回收站：列表视图
   GRID_VIEW: faGrip, // 回收站：网格视图
+  CLONE: faClone, // 去重入口（K 域）
+  UNIQUE: faCheckDouble, // 去重：未发现重复
+  IMPORT: faFileImport, // 导入书签（L 域）
+  EXPORT: faFileExport, // 导出书签（L 域）
+  KEEP: faThumbTack, // 去重：保留此项
 } as const

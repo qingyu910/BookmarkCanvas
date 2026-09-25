@@ -62,10 +62,16 @@ npm run e2e          # Playwright 烟囱测试
 
 - **连通性检测在画布页直接 fetch，不走 background**：MV3 给扩展页面授予 `host_permissions` 跨域 fetch 权限，能读取所有响应头；background SW 在长 fetch 期间可能被 Chrome 终止导致 `sendMessage` 回调永不触发。项目已不保留 background service worker（旧的 `fb:check-url` 消息通道已删除）；不要"顺手"加回消息往返。
 - **行内按钮（连通性/删除）可点击而不触发拖拽**：靠组件在 `pointerdown` 时 `stopPropagation`（C4）+ 4px 拖拽阈值 + `dragGuard` 吞掉拖拽结束后的补发 click。三者缺一会导致按钮误触发拖拽或拖拽后误触发点击。
-- **图标是 FontAwesome SVG 内联图标**（`src/lib/icons.ts` 集中定义 `ICONS` 常量表，值为 `IconDefinition`，界面统一引用）：`pages/canvas/main.ts` 全局注册 `<FontAwesomeIcon>` 组件，模板里 `<FontAwesomeIcon :icon="ICONS.X" />`。SVG 为 `1em` + `fill: currentColor`，尺寸随容器 `font-size`、颜色随主题自动适配；`.spin`/`.chevron` 等旋转动画作用在包裹元素上，勿移到图标本身。新增图标从 `@fortawesome/free-solid-svg-icons` 具名导入（v6+ 命名，如 `faMagnifyingGlassPlus`），并在 `tests/unit/icons.test.ts` 的键清单中登记。
+- **图标是 FontAwesome SVG 内联图标**（`src/lib/icons.ts` 集中定义 `ICONS` 常量表，值为 `IconDefinition`，界面统一引用）：`pages/canvas/main.ts` 全局注册 `<FontAwesomeIcon>` 组件，模板里 `<FontAwesomeIcon :icon="ICONS.X" />`。SVG 为 `1em` + `fill: currentColor`，尺寸随容器 `font-size`、颜色随主题自动适配；`.spin`/`.chevron` 等旋转动画作用在包裹元素上，勿移到图标本身。纯图标按钮必须同时给 `:title` 与 `:aria-label`（SVG 自带 `aria-hidden="true"`，可访问名不能只靠 title 回退），表达式保持一致。新增图标从 `@fortawesome/free-solid-svg-icons` 具名导入（v6+ 命名，如 `faMagnifyingGlassPlus`），并在 `tests/unit/icons.test.ts` 的键清单中登记（含槽位图标唯一性检查，同一图标不得被两个槽位复用）。
 - **`scripts/` 是 extension.js 保留目录**：与 `pages/` 一样，其中的脚本文件会被自动当作扩展入口编译（`public/` 则是原样拷贝进产物）。Node 工具脚本（如打包脚本 `tools/pack.mjs`）不要放进 `scripts/`/`pages/`/`public/`，否则构建会报 swc 语法错。
 - **样式写在页面目录的 `styles.css`**（如 `pages/canvas/styles.css`），不用 SFC `<style>` 块（与构建链不兼容，沿用现状）。主题切换靠 `<html data-theme="...">` + CSS 变量。
-- 需求中明确不做（v1 非目标）：视口虚拟化、后台批量探测、跨设备同步、子目录整夹拖拽、触屏优化。（注：画布内新建目录/书签 F5、画布内目录拖拽 C6、搜索书签 I 域、清除空目录 J 域已纳入实现）
+- 需求中明确不做（v1 非目标）：视口虚拟化、后台批量探测、跨设备同步、子目录整夹拖拽、触屏优化。（注：画布内新建目录/书签 F5、画布内目录拖拽 C6、搜索书签 I 域、清除空目录 J 域、去重 K 域、导入导出 L 域已纳入实现）
+
+### 去重与导入导出（K/L 域）
+
+- `src/lib/dedupe.ts`：URL 归一（NFKC/trim/http-https 统一/host 小写/去尾斜杠）+ 全树重复分组，纯函数；`src/lib/io/`：Netscape HTML 与 JSON 快照的导出/导入解析（DOMParser 注入式）。**K1 归一规则是去重与导入重复预检的唯一标准**（`normalizeUrl`），两处共用同一函数，不得各写一套。
+- 去重视图（`DedupeView.vue`，复用 trash-overlay 骨架）删除走 `bookmarks.deleteBookmark`，天然进回收站可恢复；导入执行（`io` store `runImport`）逐棵 `chrome.bookmarks.create`，不做逐条乐观更新，以 onCreated 事件对账为准，新目录画布位置由 App 的 directoryIds watcher 自动补槽（F2）。
+- tree.ts 的 `BookmarkNode.dateAdded`（chrome API 自带，缺失容错为 0）供「保留最新」策略与导出使用；测试手写构造 BookmarkNode 时需补该字段。
 
 ## 测试约定
 

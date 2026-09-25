@@ -26,9 +26,10 @@ export const useConnectivityStore = defineStore('connectivity', {
     /**
      * 点击连通性按钮时调用（D1）。
      * 后台失败（G2）不抛错：标红即视为不可达，不阻塞其他操作。
+     * force = true 强制重检（忽略会话缓存，已出结果后再次点击触发）。
      */
-    async check(url: string): Promise<CheckResult> {
-      return this.cache.check(url, (u) => checkUrl(u, (input, init) => fetch(input, init)))
+    async check(url: string, force = false): Promise<CheckResult> {
+      return this.cache.check(url, (u) => checkUrl(u, (input, init) => fetch(input, init)), force)
     },
 
     /**

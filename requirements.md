@@ -85,6 +85,26 @@
 - **J2** 提交集合：最外层空目录（removeTree 级联带走内层空壳）；确认弹窗列出清单（超 8 条折叠计数）
 - **J3** 删除通道：逐棵复用 `deleteDirectory` action（乐观更新 + 回收站 capture + 失败回滚）；单棵失败停止本轮，已删不回滚；toast 报告计数
 
+## K. 去重检测
+
+- **K1** 匹配规则：URL 归一化后精确匹配（NFKC + trim + http/https 统一 + host 小写 + 去尾部斜杠）；不做 hash/参数剥离与标题/模糊匹配
+- **K2** 纯函数 `src/lib/dedupe.ts`：`normalizeUrl` + `findDuplicates(tree)`，按归一 URL 分组，组内按 DFS 先序，组间按首成员 DFS 序
+- **K3** 保留策略：保留首个（DFS 序）/ 保留最新（dateAdded）；切换即按新策略重置各组默认勾选
+- **K4** 入口与流程（对齐回收站）：画布控件入口按钮 -> 全屏去重覆盖视图 -> 页内「开始检测」触发全树扫描；进入不自动扫描
+- **K5** 删除通道：逐条复用 `deleteBookmark` action（乐观更新 + 回收站 capture + 失败回滚），去重删除可从回收站恢复（E3）
+- **K6** 结果与勾选：重复组卡片化（标题/URL/所在路径）；每组保留项不可勾选、其余成员默认勾选；快捷操作 = 全局工具条（重置勾选/清空勾选/删除选中 N 项）+ 组内「保留此项」（keepId 切换、原保留项转入待删）；删除后实时移出结果，组内 <2 项整组收起，累计显示已删计数
+
+## L. 导入导出
+
+- **L1** 导出 Netscape HTML：`src/lib/io/export.ts` 生成 Chrome 兼容书签 HTML（ADD_DATE 秒级、标题/URL 转义）；导出用 Blob + `<a download>`（画布页内，无需 downloads 权限）
+- **L2** 导出 JSON 快照：`{app, version, exportedAt, tree}`；version=1，树为根直接子项列表（含 dateAdded）
+- **L3** 导入解析：`src/lib/io/import.ts`；Netscape HTML 用 DOMParser（注入式解析，可测），顶级 PERSONAL_TOOLBAR_FOLDER 目录子项上提合并；JSON 按 version 校验，非法/版本不符抛错
+- **L4** 导入预览：目录/书签计数 + 对现有树的重复预检（复用 K1 归一）；「跳过已存在的书签」开关默认开；被剔重复项所在空目录不导入
+- **L5** 导入落点：书签栏根（root 的第一个目录子级），保持文件内目录结构与顺序，不新建包裹文件夹
+- **L6** 执行通道：DFS 逐棵 `chrome.bookmarks.create`（同 E4 重建模式）；每 20 节点让出主线程 + 进度条；不做逐条乐观更新，以 `onCreated` 事件对账为准（F4）
+- **L7** 新目录布局：由 App 的 directoryIds watcher -> `positions.syncToLiveDirs()` 自动补槽（F2）
+- **L8** 失败处理：单棵 create 失败记数并继续（其子树跳过），结束 toast 汇总（成功/跳过/失败）
+
 ## 非目标(v1 明确不做)
 
 视口虚拟化、后台批量探测、跨设备同步、子目录整夹拖拽、触屏优化

@@ -69,4 +69,20 @@ describe('flattenTree（F1，统一数据模型）', () => {
   it('根节点识别（parentId 为 null）', () => {
     expect(rootIdOf(flat)).toBe('0')
   })
+
+  it('dateAdded 透传 chrome 原始值，缺失时容错为 0', () => {
+    const withDates = flattenTree({
+      id: '0',
+      title: '',
+      dateAdded: 100,
+      children: [
+        { id: 'b1', title: '甲', url: 'https://a.example/', dateAdded: 300 },
+        { id: 'd1', title: '工作', dateAdded: 200, children: [] },
+      ],
+    } as never)
+    expect(withDates.nodes['b1'].dateAdded).toBe(300)
+    expect(withDates.nodes['d1'].dateAdded).toBe(200)
+    // 既有样本无 dateAdded 字段，不抛错且为 0
+    expect(flat.nodes['b1'].dateAdded).toBe(0)
+  })
 })

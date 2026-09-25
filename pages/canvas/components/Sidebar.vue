@@ -4,11 +4,15 @@
  * - 可折叠（收成窄条）、可拖分隔条调宽（fb_sidebar 持久化）
  * - 完整书签树：目录可展开/折叠、书签为叶子
  * - 单击定位、双击编辑、删除、拖拽移动（见 SidebarTreeNode）
+ * - 底部工具区：语言切换（从右上角控件区迁入）
  * 拖拽事件在此挂窗口监听（与画布拖拽独立），命中检测走 useSidebarDrag。
  */
-import { computed, onBeforeUnmount, onMounted, provide } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useSidebarStore } from '../../../src/stores/sidebar'
+import { useLocaleStore } from '../../../src/stores/locale'
+import { useThemeStore } from '../../../src/stores/theme'
+import { LOCALE_LABELS, SUPPORTED_LOCALES } from '../../../src/i18n'
 import type { SidebarDrag } from '../composables/useSidebarDrag'
 import { ICONS } from '../../../src/lib/icons'
 import SidebarTreeNode from './SidebarTreeNode.vue'
@@ -22,7 +26,30 @@ const props = defineProps<{ drag: SidebarDrag }>()
 
 const bookmarks = useBookmarksStore()
 const sidebar = useSidebarStore()
+const locale = useLocaleStore()
+const theme = useThemeStore()
 const drag = props.drag
+
+// ---- 语言切换（原右上角控件区迁入侧边栏底部）----
+const langOpen = ref(false)
+
+function toggleLang() {
+  langOpen.value = !langOpen.value
+}
+
+function pickLang(loc: string) {
+  void locale.setLocale(loc)
+  langOpen.value = false
+}
+
+function onDocPointerDown(e: PointerEvent) {
+  const target = e.target as HTMLElement
+  if (!target?.closest?.('.lang-picker')) langOpen.value = false
+}
+
+function onLangKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') langOpen.value = false
+}
 
 provide('fb-sidebar-ctx', {
   locateDir: (dirId: string) => emit('locate', dirId),
@@ -74,16 +101,20 @@ function onSplitterUp(e: PointerEvent) {
   }
 }
 
-// 拖拽窗口级监听（与画布拖拽同模式）
+// 拖拽窗口级监听（与画布拖拽同模式）+ 语言菜单外点关闭
 onMounted(() => {
   window.addEventListener('pointermove', drag.onPointerMove)
   window.addEventListener('pointerup', drag.onPointerUp)
   window.addEventListener('pointercancel', drag.onPointerCancel)
+  document.addEventListener('pointerdown', onDocPointerDown)
+  document.addEventListener('keydown', onLangKey)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('pointermove', drag.onPointerMove)
   window.removeEventListener('pointerup', drag.onPointerUp)
   window.removeEventListener('pointercancel', drag.onPointerCancel)
+  document.removeEventListener('pointerdown', onDocPointerDown)
+  document.removeEventListener('keydown', onLangKey)
 })
 
 const dndActive = drag.active
@@ -105,19 +136,100 @@ const dropLineTop = computed(() => {
           {{ bookmarks.bookmarkCount }}
         </span>
         <div class="sidebar-tools">
-          <button type="button" class="sidebar-tool-btn" :title="$t('sidebar.collapseAll')" :disabled="!collapsibleDirIds.length" @click="collapseAllDirs"><FontAwesomeIcon :icon="ICONS.COLLAPSE_ALL" /></button>
-          <button type="button" class="sidebar-tool-btn" :title="$t('sidebar.expandAll')" :disabled="!hasCollapsedDir" @click="expandAllDirs"><FontAwesomeIcon :icon="ICONS.EXPAND_ALL" /></button>
-          <button type="button" class="collapse-btn" :title="$t('sidebar.collapseSidebar')" @click="sidebar.toggleCollapse"><FontAwesomeIcon :icon="ICONS.SIDEBAR_HIDE" /></button>
+          <button type="button" class="sidebar-tool-btn" :title="$t('sidebar.collapseAll')" :aria-label="$t('sidebar.collapseAll')" :disabled="!collapsibleDirIds.length" @click="collapseAllDirs"><FontAwesomeIcon :icon="ICONS.COLLAPSE_ALL" /></button>
+          <button type="button" class="sidebar-tool-btn" :title="$t('sidebar.expandAll')" :aria-label="$t('sidebar.expandAll')" :disabled="!hasCollapsedDir" @click="expandAllDirs"><FontAwesomeIcon :icon="ICONS.EXPAND_ALL" /></button>
+          <button type="button" class="collapse-btn" :title="$t('sidebar.collapseSidebar')" :aria-label="$t('sidebar.collapseSidebar')" @click="sidebar.toggleCollapse"><FontAwesomeIcon :icon="ICONS.SIDEBAR_HIDE" /></button>
         </div>
       </div>
       <div class="sidebar-body" role="tree" :aria-label="$t('sidebar.title')">
         <SidebarTreeNode v-for="id in topDirIds" :key="id" :dir-id="id" :depth="0" />
         <p v-if="!topDirIds.length" class="sidebar-empty">{{ $t('sidebar.noData') }}</p>
       </div>
+
+      <!-- 底部工具区：主题切换 + 语言切换 -->
+      <div class="sidebar-foot">
+        <button
+          type="button"
+          class="sidebar-tool-btn foot-theme-btn"
+          :title="theme.theme === 'dark' ? $t('controls.themeDay') : $t('controls.themeNight')"
+          :aria-label="theme.theme === 'dark' ? $t('controls.themeDay') : $t('controls.themeNight')"
+          @click="theme.toggle"
+        >
+          <FontAwesomeIcon :icon="theme.theme === 'dark' ? ICONS.THEME_LIGHT : ICONS.THEME_DARK" />
+        </button>
+        <div class="lang-picker" :class="{ open: langOpen }">
+          <button
+            type="button"
+            class="lang-btn"
+            :title="$t('controls.language')"
+            :aria-label="$t('controls.language')"
+            :aria-expanded="langOpen"
+            aria-haspopup="listbox"
+            @click="toggleLang"
+          >
+            <FontAwesomeIcon :icon="ICONS.LANGUAGE" />
+            <span class="lang-btn-label">{{ LOCALE_LABELS[locale.locale] }}</span>
+          </button>
+          <div v-if="langOpen" class="lang-menu sidebar-lang-menu" role="listbox">
+            <button
+              v-for="loc in SUPPORTED_LOCALES"
+              :key="loc"
+              type="button"
+              class="lang-item"
+              :class="{ active: loc === locale.locale }"
+              role="option"
+              :aria-selected="loc === locale.locale"
+              @click="pickLang(loc)"
+            >
+              {{ LOCALE_LABELS[loc] }}
+            </button>
+          </div>
+        </div>
+      </div>
     </template>
 
-    <!-- 折叠态：仅一个展开按钮 -->
-    <button v-else type="button" class="expand-btn" :title="$t('sidebar.expandSidebar')" @click="sidebar.toggleCollapse"><FontAwesomeIcon :icon="ICONS.SIDEBAR_SHOW" /></button>
+    <!-- 折叠态：展开按钮 + 主题/语言（窄条内竖排图标） -->
+    <template v-else>
+      <button type="button" class="expand-btn" :title="$t('sidebar.expandSidebar')" :aria-label="$t('sidebar.expandSidebar')" @click="sidebar.toggleCollapse"><FontAwesomeIcon :icon="ICONS.SIDEBAR_SHOW" /></button>
+      <div class="sidebar-foot collapsed">
+        <button
+          type="button"
+          class="sidebar-tool-btn"
+          :title="theme.theme === 'dark' ? $t('controls.themeDay') : $t('controls.themeNight')"
+          :aria-label="theme.theme === 'dark' ? $t('controls.themeDay') : $t('controls.themeNight')"
+          @click="theme.toggle"
+        >
+          <FontAwesomeIcon :icon="theme.theme === 'dark' ? ICONS.THEME_LIGHT : ICONS.THEME_DARK" />
+        </button>
+        <div class="lang-picker">
+          <button
+            type="button"
+            class="lang-btn"
+            :title="$t('controls.language')"
+            :aria-label="$t('controls.language')"
+            :aria-expanded="langOpen"
+            aria-haspopup="listbox"
+            @click="toggleLang"
+          >
+            <FontAwesomeIcon :icon="ICONS.LANGUAGE" />
+          </button>
+          <div v-if="langOpen" class="lang-menu sidebar-lang-menu" role="listbox">
+            <button
+              v-for="loc in SUPPORTED_LOCALES"
+              :key="loc"
+              type="button"
+              class="lang-item"
+              :class="{ active: loc === locale.locale }"
+              role="option"
+              :aria-selected="loc === locale.locale"
+              @click="pickLang(loc)"
+            >
+              {{ LOCALE_LABELS[loc] }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </template>
 
     <!-- 分隔条（折叠态不显示） -->
     <div

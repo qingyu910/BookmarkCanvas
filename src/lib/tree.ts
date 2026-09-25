@@ -16,6 +16,8 @@ export interface BookmarkNode {
   index: number
   /** 目录：不含自身的完整父路径，如 "书签栏/工作"；书签恒为 '' */
   path: string
+  /** 创建时间戳（ms，chrome API 自带；去重「保留最新」K3 与导出 L2 使用）。缺失时为 0 */
+  dateAdded: number
 }
 
 export interface BookmarkTree {
@@ -30,6 +32,7 @@ interface RawNode {
   title: string
   url?: string
   index?: number
+  dateAdded?: number
   children?: RawNode[]
 }
 
@@ -55,6 +58,7 @@ export function flattenTree(root: RawNode): BookmarkTree {
       url: isBookmark ? (node.url ?? '') : null,
       index: node.index ?? 0,
       path: isBookmark ? '' : parentPath,
+      dateAdded: node.dateAdded ?? 0,
     }
 
     if (!node.children?.length) return
