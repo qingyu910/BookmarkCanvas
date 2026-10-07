@@ -9,5 +9,7 @@ playwright-report/
 # extension.js local session state
 .extension-js
 
-# WorkBuddy workspace data
+# local scratch / preview artifacts
 .workbuddy/
+outputs/
+preview/
