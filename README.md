@@ -20,8 +20,8 @@ Chrome 中加载：`chrome://extensions` -> 开发者模式 -> 加载已解压�
 manifest.json               MV3：popup 入口 / 权限（无 background）
 src/
   popup/                    A1：入口按钮 + 书签总数
-  lib/                      纯逻辑：tree / layout / storage / connectivity / trash / dragGuard / icons
-  stores/                   Pinia：bookmarks / positions / viewport / connectivity / trash / sidebar / theme / locale / settings / toast
+  lib/                      纯逻辑：tree / layout / storage / connectivity / trash / cleanup / search / dedupe / io / dragGuard / icons
+  stores/                   Pinia：bookmarks / positions / viewport / connectivity / trash / sidebar / theme / locale / settings / toast / dedupe / io
   i18n/                     vue-i18n（zh-CN / zh-TW / en / ja / ko）
 pages/
   canvas/                   A2：全屏画布页（extension.js 约定：pages/ 下的 html 自动构建）
@@ -36,11 +36,15 @@ pages/
       DirectoryTable.vue    B 域：目录表
       BookmarkRow.vue       B4/D/E1：书签行
       SubdirRow.vue         B5：子目录行（点击定位）
-      CanvasControls.vue    A5：右下角控件
+      CanvasControls.vue    A5：右下角控件（主题/语言/去重/导入导出入口）
+      ViewControls.vue      A5 拆分：视图控件（缩放/复位/适应/布局/打乱）
+      SearchBox.vue         I 域：搜索框（Ctrl+F 唤起，实时定位/循环匹配）
+      DedupeView.vue        K 域：去重全屏覆盖视图
+      ImportPreviewModal.vue L 域：导入预览
       TrashView.vue         E 域：回收站全屏覆盖
       ToastHost.vue         G1/G2
 tests/
-  unit/                     vitest：layout / storage / connectivity / tree / trash / icons / dragGuard
+  unit/                     vitest：layout / storage / connectivity / tree / trash / cleanup / search / dedupe / io / icons / dragGuard + store 层（bookmarks actions/reconcile、io、dedupe）
   e2e/                      Playwright 烟囱：打开画布见到表格
 ```
 

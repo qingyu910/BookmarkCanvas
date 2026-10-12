@@ -42,7 +42,7 @@ npm run e2e          # Playwright 烟囱测试
 
 ### 分层
 
-- `src/lib/`：纯逻辑（tree / layout / connectivity / storage / trash / dragGuard / icons），外部依赖（fetch、rng）一律参数注入，单测全部基于此层。
+- `src/lib/`：纯逻辑（tree / layout / connectivity / storage / trash / cleanup / search / dedupe / io / dragGuard / icons），外部依赖（fetch、rng、DOMParser）一律参数注入。
 - `src/stores/`：Pinia stores，编排 lib 与 chrome API。
 - `pages/canvas/components/` + `composables/`：渲染与交互。`CanvasStage.vue` 是事件汇合点（窗口级 pointer 监听在这里挂载）。
 
@@ -65,7 +65,7 @@ npm run e2e          # Playwright 烟囱测试
 - **图标是 FontAwesome SVG 内联图标**（`src/lib/icons.ts` 集中定义 `ICONS` 常量表，值为 `IconDefinition`，界面统一引用）：`pages/canvas/main.ts` 全局注册 `<FontAwesomeIcon>` 组件，模板里 `<FontAwesomeIcon :icon="ICONS.X" />`。SVG 为 `1em` + `fill: currentColor`，尺寸随容器 `font-size`、颜色随主题自动适配；`.spin`/`.chevron` 等旋转动画作用在包裹元素上，勿移到图标本身。纯图标按钮必须同时给 `:title` 与 `:aria-label`（SVG 自带 `aria-hidden="true"`，可访问名不能只靠 title 回退），表达式保持一致。新增图标从 `@fortawesome/free-solid-svg-icons` 具名导入（v6+ 命名，如 `faMagnifyingGlassPlus`），并在 `tests/unit/icons.test.ts` 的键清单中登记（含槽位图标唯一性检查，同一图标不得被两个槽位复用）。
 - **`scripts/` 是 extension.js 保留目录**：与 `pages/` 一样，其中的脚本文件会被自动当作扩展入口编译（`public/` 则是原样拷贝进产物）。Node 工具脚本（如打包脚本 `tools/pack.mjs`）不要放进 `scripts/`/`pages/`/`public/`，否则构建会报 swc 语法错。
 - **样式写在页面目录的 `styles.css`**（如 `pages/canvas/styles.css`），不用 SFC `<style>` 块（与构建链不兼容，沿用现状）。主题切换靠 `<html data-theme="...">` + CSS 变量。
-- 需求中明确不做（v1 非目标）：视口虚拟化、后台批量探测、跨设备同步、子目录整夹拖拽、触屏优化。（注：画布内新建目录/书签 F5、画布内目录拖拽 C6、搜索书签 I 域、清除空目录 J 域、去重 K 域、导入导出 L 域已纳入实现）
+- 需求中明确不做（v1 非目标）：后台批量探测、跨设备同步、子目录整夹拖拽、触屏优化。（注：画布内新建目录/书签 F5、画布内目录拖拽 C6、搜索书签 I 域、清除空目录 J 域、去重 K 域、导入导出 L 域已纳入实现；视口虚拟化原列非目标，后因 103 表规模性能问题已在 CanvasStage 实现，见 requirements.md M 域）
 
 ### 去重与导入导出（K/L 域）
 
@@ -75,5 +75,5 @@ npm run e2e          # Playwright 烟囱测试
 
 ## 测试约定
 
-- 单测只覆盖 `src/lib/` 纯逻辑（layout / storage / connectivity / tree / icons / cache-reactivity），node 环境，无 DOM。新增纯逻辑函数应可通过依赖注入测试。
+- 单测覆盖 `src/lib/` 纯逻辑（layout / storage / connectivity / tree / trash / cleanup / search / dedupe / io / icons / dragGuard）+ store 层（bookmarks actions/reconcile、io、dedupe，`chrome.*` 以 mock 注入，见 `tests/unit/setup.ts`），node 环境，无 DOM。新增纯逻辑函数应可通过依赖注入测试。
 - e2e 仅一条烟囱（打开画布见到表格）；`tests/e2e/debug-drag.ts` 是调试脚本不是用例（Playwright 只收 `*.spec.ts`）。
