@@ -115,3 +115,7 @@ npm run e2e          # Playwright 烟囱测试（需系统安装 Chromium，head
 ```bash
 npm run pack         # tools/pack.mjs：将 dist 打包为可分发的 zip
 ```
+
+## 许可证
+
+[MIT](LICENSE)
