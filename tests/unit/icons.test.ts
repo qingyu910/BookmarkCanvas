@@ -44,10 +44,13 @@ const EXPECTED_KEYS = [
   'IMPORT',
   'EXPORT',
   'KEEP',
+  'PALETTE',
+  'FOCUS_ON',
+  'FOCUS_OFF',
 ] as const
 
 describe('ICONS 常量表', () => {
-  it('包含全部 41 个槽位，无多余键', () => {
+  it('包含全部 44 个槽位，无多余键', () => {
     expect(Object.keys(ICONS).sort()).toEqual([...EXPECTED_KEYS].sort())
   })
 

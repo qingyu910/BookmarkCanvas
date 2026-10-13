@@ -12,7 +12,9 @@ import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useSidebarStore } from '../../../src/stores/sidebar'
 import { useLocaleStore } from '../../../src/stores/locale'
 import { useThemeStore } from '../../../src/stores/theme'
+import { useSettingsStore } from '../../../src/stores/settings'
 import { LOCALE_LABELS, SUPPORTED_LOCALES } from '../../../src/i18n'
+import { ICON_THEME_LIST, iconThemeLabelKey, type IconThemeId } from '../../../src/lib/iconThemes'
 import type { SidebarDrag } from '../composables/useSidebarDrag'
 import { ICONS } from '../../../src/lib/icons'
 import SidebarTreeNode from './SidebarTreeNode.vue'
@@ -28,7 +30,20 @@ const bookmarks = useBookmarksStore()
 const sidebar = useSidebarStore()
 const locale = useLocaleStore()
 const theme = useThemeStore()
+const settings = useSettingsStore()
 const drag = props.drag
+
+/** 专注模式（M 域）复用侧边栏自身折叠效果：窄条态 = 用户折叠 或 专注模式强制 */
+const effectiveCollapsed = computed(() => sidebar.collapsed || settings.focusMode)
+
+/** 窄条上的展开钮：专注模式下点击 = 退出专注模式（恢复完整侧边栏），否则走原折叠切换 */
+function onExpandClick() {
+  if (settings.focusMode) {
+    settings.setFocusMode(false)
+  } else {
+    sidebar.toggleCollapse()
+  }
+}
 
 // ---- 语言切换（原右上角控件区迁入侧边栏底部）----
 const langOpen = ref(false)
@@ -40,6 +55,25 @@ function toggleLang() {
 function pickLang(loc: string) {
   void locale.setLocale(loc)
   langOpen.value = false
+}
+
+// ---- 图标主题切换（与语言切换同款 picker 交互）----
+const iconThemeOpen = ref(false)
+
+function toggleIconTheme() {
+  iconThemeOpen.value = !iconThemeOpen.value
+}
+
+function pickIconTheme(id: IconThemeId) {
+  settings.setIconTheme(id)
+  iconThemeOpen.value = false
+}
+
+/** 折叠态窄条：点击循环切换到下一个主题 */
+function cycleIconTheme() {
+  const idx = ICON_THEME_LIST.findIndex((t) => t.id === settings.iconTheme)
+  const next = ICON_THEME_LIST[(idx + 1) % ICON_THEME_LIST.length]
+  settings.setIconTheme(next.id)
 }
 
 function onDocPointerDown(e: PointerEvent) {
@@ -128,8 +162,12 @@ const dropLineTop = computed(() => {
 </script>
 
 <template>
-  <aside class="sidebar" :class="{ collapsed: sidebar.collapsed, 'dnd-active': dndActive }" :style="{ width: sidebar.collapsed ? undefined : `${sidebar.width}px` }">
-    <template v-if="!sidebar.collapsed">
+  <aside
+    class="sidebar"
+    :class="{ collapsed: effectiveCollapsed, 'dnd-active': dndActive }"
+    :style="{ width: effectiveCollapsed ? undefined : `${sidebar.width}px` }"
+  >
+    <template v-if="!effectiveCollapsed">
       <div class="sidebar-head">
         <span class="sidebar-title">{{ $t('sidebar.title') }}</span>
         <span class="sidebar-count" :title="$t('sidebar.bookmarkCount', { count: bookmarks.bookmarkCount })">
@@ -185,12 +223,42 @@ const dropLineTop = computed(() => {
             </button>
           </div>
         </div>
+
+        <!-- 图标主题：与语言切换同款 picker -->
+        <div class="lang-picker icon-theme-picker" :class="{ open: iconThemeOpen }">
+          <button
+            type="button"
+            class="lang-btn"
+            :title="$t('controls.iconTheme')"
+            :aria-label="$t('controls.iconTheme')"
+            :aria-expanded="iconThemeOpen"
+            aria-haspopup="listbox"
+            @click="toggleIconTheme"
+          >
+            <FontAwesomeIcon :icon="ICONS.PALETTE" />
+            <span class="lang-btn-label">{{ $t(iconThemeLabelKey(settings.iconTheme)) }}</span>
+          </button>
+          <div v-if="iconThemeOpen" class="lang-menu sidebar-lang-menu" role="listbox">
+            <button
+              v-for="t in ICON_THEME_LIST"
+              :key="t.id"
+              type="button"
+              class="lang-item"
+              :class="{ active: t.id === settings.iconTheme }"
+              role="option"
+              :aria-selected="t.id === settings.iconTheme"
+              @click="pickIconTheme(t.id)"
+            >
+              {{ $t(iconThemeLabelKey(t.id)) }}
+            </button>
+          </div>
+        </div>
       </div>
     </template>
 
     <!-- 折叠态：展开按钮 + 主题/语言（窄条内竖排图标） -->
     <template v-else>
-      <button type="button" class="expand-btn" :title="$t('sidebar.expandSidebar')" :aria-label="$t('sidebar.expandSidebar')" @click="sidebar.toggleCollapse"><FontAwesomeIcon :icon="ICONS.SIDEBAR_SHOW" /></button>
+      <button type="button" class="expand-btn" :title="$t('sidebar.expandSidebar')" :aria-label="$t('sidebar.expandSidebar')" @click="onExpandClick"><FontAwesomeIcon :icon="ICONS.SIDEBAR_SHOW" /></button>
       <div class="sidebar-foot collapsed">
         <button
           type="button"
@@ -202,6 +270,15 @@ const dropLineTop = computed(() => {
           <FontAwesomeIcon :icon="theme.theme === 'dark' ? ICONS.THEME_LIGHT : ICONS.THEME_DARK" />
         </button>
         <div class="lang-picker">
+          <button
+            type="button"
+            class="sidebar-tool-btn"
+            :title="$t('controls.iconTheme')"
+            :aria-label="$t('controls.iconTheme')"
+            @click="cycleIconTheme"
+          >
+            <FontAwesomeIcon :icon="ICONS.PALETTE" />
+          </button>
           <button
             type="button"
             class="lang-btn"
@@ -233,7 +310,7 @@ const dropLineTop = computed(() => {
 
     <!-- 分隔条（折叠态不显示） -->
     <div
-      v-if="!sidebar.collapsed"
+      v-if="!effectiveCollapsed"
       class="splitter"
       @pointerdown="onSplitterDown"
       @pointermove="onSplitterMove"

@@ -20,6 +20,7 @@ import { useToastStore } from '../../../src/stores/toast'
 import { TABLE_WIDTH, TABLE_HEIGHT, columnLayout, randomLayout, type TablePos } from '../../../src/lib/layout'
 import { searchBookmarks } from '../../../src/lib/search'
 import { collectEmptyDirs } from '../../../src/lib/cleanup'
+import { ICONS } from '../../../src/lib/icons'
 import DirectoryTable from './DirectoryTable.vue'
 import CanvasControls from './CanvasControls.vue'
 import ViewControls from './ViewControls.vue'
@@ -120,6 +121,15 @@ function updateRootSize() {
   const el = rootEl.value
   if (el) rootSize.value = { w: el.clientWidth, h: el.clientHeight }
 }
+
+// 专注模式显隐侧边栏后画布宽度变化：过渡前后各刷一次，保证虚拟化可视区计算正确
+watch(
+  () => settings.focusMode,
+  () => {
+    updateRootSize()
+    window.setTimeout(updateRootSize, 320)
+  },
+)
 
 /** 内容坐标下的可视矩形（含缓冲，缓冲量 = 1 个视口，快速拖动不闪） */
 const visibleRect = computed(() => {
@@ -325,7 +335,22 @@ function onSearchSelect(index: number) {
 function onStageKeydown(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
     e.preventDefault()
+    settings.setFocusMode(false) // 专注模式下搜索框不可见，先退出
     searchBoxRef.value?.focus()
+    return
+  }
+  // H：专注模式切换（输入框/可编辑元素内不响应）
+  const target = e.target as HTMLElement | null
+  if (
+    (e.key === 'h' || e.key === 'H') &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    !/^(INPUT|TEXTAREA)$/.test(target?.tagName || '') &&
+    !target?.isContentEditable
+  ) {
+    e.preventDefault()
+    settings.toggleFocusMode()
   }
 }
 
@@ -395,6 +420,7 @@ function onImportText(text: string) {
 
 <template>
   <div class="stage-wrap">
+    <!-- 专注模式下侧边栏复用自身折叠窄条效果（组件内处理，M 域） -->
     <Sidebar :drag="sidebarDrag" @locate="onLocateDir" @locate-bookmark="onLocateBookmark" />
 
     <div ref="rootEl" class="stage" :class="{ panning }">
@@ -429,32 +455,49 @@ function onImportText(text: string) {
       <ToastHost />
     </div>
 
-    <!-- 右上角簇：搜索框紧贴操作栏（I1 布局调整） -->
+    <!-- 右上角簇：搜索框紧贴操作栏（I1 布局调整）；专注模式下组整体滑出，切换钮独立保留 -->
     <div class="top-right">
-      <SearchBox
-        ref="searchBoxRef"
-        :active="searchActive"
-        :total="searchMatches.length"
-        @query="onSearchQuery"
-        @select="onSearchSelect"
-        @confirm="confirmSearch"
-        @cancel="cancelSearch"
-      />
+      <div class="top-right-group" :class="{ 'focus-hidden': settings.focusMode }">
+        <SearchBox
+          ref="searchBoxRef"
+          :active="searchActive"
+          :total="searchMatches.length"
+          @query="onSearchQuery"
+          @select="onSearchSelect"
+          @confirm="confirmSearch"
+          @cancel="cancelSearch"
+        />
 
-      <CanvasControls
-        :skip-delete-confirm="settings.skipDeleteConfirm"
-        :trash-count="trash.count"
-        @toggle-delete-confirm="settings.toggleDeleteConfirm"
-        @open-trash="trashOpen = true"
-        @request-cleanup="requestCleanup"
-        @open-dedupe="openDedupe"
-        @import-text="onImportText"
-        @export="(kind) => io.download(kind)"
-      />
+        <CanvasControls
+          :skip-delete-confirm="settings.skipDeleteConfirm"
+          :trash-count="trash.count"
+          @toggle-delete-confirm="settings.toggleDeleteConfirm"
+          @open-trash="trashOpen = true"
+          @request-cleanup="requestCleanup"
+          @open-dedupe="openDedupe"
+          @import-text="onImportText"
+          @export="(kind) => io.download(kind)"
+        />
+      </div>
+
+      <!-- 专注模式切换钮（M 域）：独立于操作栏右侧；半透明常态，专注态实心高亮 -->
+      <button
+        type="button"
+        class="focus-toggle"
+        :class="{ active: settings.focusMode }"
+        :title="settings.focusMode ? $t('controls.focusOff') : $t('controls.focusOn')"
+        :aria-label="settings.focusMode ? $t('controls.focusOff') : $t('controls.focusOn')"
+        :aria-pressed="settings.focusMode"
+        @click="settings.toggleFocusMode()"
+      >
+        <FontAwesomeIcon :icon="settings.focusMode ? ICONS.FOCUS_OFF : ICONS.FOCUS_ON" />
+      </button>
     </div>
 
-    <!-- 视图布局控件（右下角，A5 拆分）：缩放 / 复位 / 适应 / 重排 / 打乱 -->
+    <!-- 视图布局控件（右下角，A5 拆分）：缩放 / 复位 / 适应 / 重排 / 打乱；专注模式下整体滑出隐藏 -->
     <ViewControls
+      class="focus-hidden"
+      :class="{ 'view-controls-hidden': settings.focusMode }"
       :scale="transform.state.scale"
       @zoom-in="() => transform.zoomStep(1.2)"
       @zoom-out="() => transform.zoomStep(1 / 1.2)"

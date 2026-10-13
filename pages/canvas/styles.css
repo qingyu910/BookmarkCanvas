@@ -539,6 +539,10 @@ button:focus-visible,
   color: var(--ok);
 }
 
+/* FbIcon 彩色主题：多色 SVG 包裹层（尺寸随 font-size，与 FA 图标行为一致） */
+.fb-icon { display: inline-flex; line-height: 1; }
+.fb-icon svg { width: 1em; height: 1em; }
+
 /* ---- CanvasControls ---- */
 .controls {
   position: fixed;
@@ -577,6 +581,13 @@ button:focus-visible,
 .top-right .fb-search {
   position: static;
 }
+/* 搜索框 + 操作栏的编组：专注模式收起时作为整体滑出，切换钮独立保留 */
+.top-right-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .controls button {
   width: 30px;
   height: 30px;
@@ -595,6 +606,50 @@ button:focus-visible,
   text-align: center;
   font-size: var(--fs-body);
   color: var(--text-dim);
+}
+
+/* ---- 专注模式（M 域）：侧边栏 + 右上簇 + 右下视图栏一键收起/恢复 ---- */
+/* 通用滑出：挂在被收起的组件上，向右平移出屏；transition 声明在基准态保证收/展都有动画 */
+.focus-hidden {
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.22s ease;
+}
+.top-right-group.focus-hidden {
+  transform: translateX(calc(100% + 24px));
+  opacity: 0;
+  pointer-events: none;
+}
+.focus-hidden.view-controls-hidden {
+  transform: translateX(calc(100% + 24px));
+  opacity: 0;
+  pointer-events: none;
+}
+/* 侧边栏专注收起复用自身 .collapsed 窄条效果，无需额外样式 */
+
+/* 专注模式切换钮：独立于操作栏右侧的小方块；常态半透明（融入背景），专注态实心高亮 */
+.focus-toggle {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  opacity: 0.45;
+  transition: opacity 0.18s ease, background 0.15s ease, color 0.15s ease;
+}
+.focus-toggle:hover {
+  opacity: 1;
+  background: var(--hover);
+}
+.focus-toggle.active {
+  opacity: 1;
+  color: var(--accent);
+  background: var(--hover);
 }
 
 /* ---- 语言选择器 ---- */
@@ -704,14 +759,20 @@ button:focus-visible,
   top: auto;
   bottom: calc(100% + 6px);
 }
-/* 折叠态：窄条内图标竖排（主题在上、语言在下） */
+/* 折叠态：窄条内图标竖排（主题/图标主题/语言依次向下），picker 不再横向挤压 */
 .sidebar-foot.collapsed {
   flex-direction: column;
   gap: 4px;
   padding: 6px 2px;
 }
+.sidebar-foot.collapsed .lang-picker {
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+}
 .sidebar-foot.collapsed .lang-btn {
   width: 26px;
+  height: 26px;
   padding: 0;
   justify-content: center;
 }

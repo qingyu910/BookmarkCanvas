@@ -23,6 +23,8 @@ import {
   faCircleXmark,
   faClone,
   faExpand,
+  faEye,
+  faEyeSlash,
   faFileExport,
   faFileImport,
   faFolder,
@@ -34,6 +36,7 @@ import {
   faMagnifyingGlassMinus,
   faMagnifyingGlassPlus,
   faMoon,
+  faPalette,
   faPencil,
   faRecycle,
   faRightLeft,
@@ -90,4 +93,12 @@ export const ICONS = {
   IMPORT: faFileImport, // 导入书签（L 域）
   EXPORT: faFileExport, // 导出书签（L 域）
   KEEP: faThumbTack, // 去重：保留此项
+  PALETTE: faPalette, // 图标主题切换
+  FOCUS_ON: faEyeSlash, // 专注模式：收起全部悬浮 UI
+  FOCUS_OFF: faEye, // 专注模式：恢复悬浮 UI
 } as const
+
+/** FA 图标名 -> 语义键（FbIcon 按主题换图标时的反查表） */
+export const FA_NAME_TO_KEY: Record<string, string> = Object.fromEntries(
+  Object.entries(ICONS).map(([k, v]) => [v.iconName, k]),
+)

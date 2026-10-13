@@ -12,6 +12,8 @@ const LOCALE_KEY = 'fb_locale'
 const TRASH_KEY = 'fb_trash'
 const TRASH_TTL_KEY = 'fb_trash_ttl'
 const TRASH_VIEW_KEY = 'fb_trash_view'
+const ICON_THEME_KEY = 'fb_icon_theme'
+const FOCUS_MODE_KEY = 'fb_focus_mode'
 
 export type Theme = 'light' | 'dark'
 
@@ -99,4 +101,6 @@ export const StorageKeys = {
   TRASH_KEY,
   TRASH_TTL_KEY,
   TRASH_VIEW_KEY,
+  ICON_THEME_KEY,
+  FOCUS_MODE_KEY,
 } as const
