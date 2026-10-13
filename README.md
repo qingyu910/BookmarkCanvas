@@ -1,74 +1,117 @@
 # BookmarkCanvas
 
-书签画布 Chrome 扩展：所有书签目录平铺为画布上的表格，支持拖拽整理、连通性检测、删除。
-需求对照见 `requirements.md`（A~H 各域编号在源码注释中标注）。
+书签画布 Chrome 扩展（MV3）：把所有书签目录平铺为画布上的表格，像画板一样自由缩放、平移、拖拽整理，并支持连通性检测、回收站、去重、导入导出。
+
+技术栈：Vue 3 + TypeScript + Pinia + vue-i18n，构建工具为 extension.js 4.x。
 
 ## 预览
 
-![画布预览](docs/preview.png)
+![画布预览](docs/assets/preview.png)
 
-> 暗色主题下的主画布：目录表格平铺 + 侧边栏目录树 + 行级连通性状态（绿=可达 / 橙=重定向 / 红=失效）+ 行悬停信息卡。
+> 暗色主题下的主画布：目录表格平铺 + 侧边栏目录树 + 行级连通性状态 + 行悬停信息卡。
 
-## 开发
+## 功能说明
+
+**画布浏览**
+- 每个书签目录 = 一张表格，全部目录（含子目录）平铺在画布上，表体按 Chrome 原始保存顺序展示
+- Ctrl+滚轮以光标为锚点缩放（触摸板捏合同效），滚轮/双指滑动平移，拖拽空白区域平移
+- 目录位置与视口状态持久化，重开画布恢复原样；支持重新布局、随机打乱、适应内容
+- 视口虚拟化：只渲染可视区域附近的表格，大规模书签（百表级）下依然流畅
+
+**整理与编辑**
+- 拖表头移动整表；拖行移动书签到任意表格（显示插入线与目标高亮）；拖侧边栏树节点调整目录层级（自带环检测，不可拖入自身/后代）
+- 表内直接新建书签/子目录，支持改名、编辑、删除（二次确认可关闭）
+- 一键级联清除空目录（带确认清单）
+
+**连通性检测**
+- 逐条点击检测，不走后台批量探测；2xx/3xx 可达、4xx/5xx 不可达、疑似 WAF 拦截标记为 uncertain
+- 结果按 URL 会话内缓存，重开画布重新检测
+
+**搜索**
+- Ctrl+F 唤起顶部搜索框，标题/URL 实时匹配，自动展开祖先目录并居中定位，↑/↓ 循环切换，Esc 恢复搜索前视口
+
+**回收站**
+- 经画布删除的书签/目录先进入回收站，可一键恢复（原位置优先，否则回到书签栏根）
+- TTL 可配置（默认 7 天）+ 容量 LRU 上限，过期自动清理
+
+**去重**
+- URL 归一化（协议统一、host 小写、去尾斜杠等）后精确匹配重复项
+- 支持按「保留首个 / 保留最新」策略批量勾选删除，删除项可从回收站恢复
+
+**导入导出**
+- 导出 Chrome 兼容的 Netscape HTML 或 JSON 全量快照
+- 导入前预览统计并对现有书签做重复预检，可跳过已存在项
+
+**其他**
+- 明暗主题切换；界面多语言（简体中文 / 繁体中文 / English / 日本語 / 한국어）
+- 存储读写失败自动降级内存态，不阻塞使用
+
+## 目录结构
+
+```
+manifest.json                 MV3 清单：popup 入口 / 权限（bookmarks、storage，无 background）
+src/
+  popup/                      扩展弹窗：入口按钮 + 书签总数
+  lib/                        纯逻辑层（外部依赖一律参数注入，可独立单测）
+    tree.ts                   全树扁平化（nodes / childIds 双表结构）
+    layout.ts                 画布布局常量与布局算法
+    storage.ts                chrome.storage.local 读写（400ms 去抖）
+    connectivity.ts           连通性检测（HEAD→GET 回退、WAF 判定）
+    trash.ts                  回收站快照 / 恢复
+    cleanup.ts                级联空目录判定
+    search.ts                 搜索匹配
+    dedupe.ts                 URL 归一化 + 重复分组
+    io/                       Netscape HTML / JSON 导入导出解析
+    dragGuard.ts              拖拽后误触点击防护
+    icons.ts / iconThemes.ts  FontAwesome 图标常量与主题
+  stores/                     Pinia 状态层（乐观更新 + chrome 事件对账）
+    bookmarks / positions / viewport / connectivity / trash
+    sidebar / theme / locale / settings / toast / dedupe / io
+  i18n/                       vue-i18n 文案（zh-CN / zh-TW / en / ja / ko）
+  components/                 FbIcon 图标组件
+pages/
+  canvas/                     全屏画布页（extension.js 约定：pages/ 下 html 自动成为构建入口）
+    components/               CanvasStage（transform 容器 + 事件汇合）、DirectoryTable、
+                              BookmarkRow、Sidebar、SidebarTreeNode、SearchBox、
+                              TrashView、DedupeView、ImportPreviewModal、
+                              CanvasControls、ViewControls、ToastHost 等
+    composables/              useCanvasTransform（缩放平移）、useDragAndDrop（画布拖拽）、
+                              useSidebarDrag（树内拖拽）
+tests/
+  unit/                       vitest 单测：lib 纯逻辑 + store 层（chrome API mock 注入）
+  integration/                集成测试
+  e2e/                        Playwright 烟囱测试
+tools/                        Node 工具脚本：gen-icons.mjs（图标生成）、pack.mjs（打包）
+_locales/                     扩展名称/描述的多语言清单
+icons/                        扩展图标
+```
+
+注意：画布页在构建产物中的路径为 `pages/canvas.html`，代码中打开须用
+`chrome.runtime.getURL('pages/canvas.html')`。样式统一放在各页面目录的
+`styles.css`（当前构建链与 vue SFC `<style>` 块不兼容）。
+
+## 安装与运行
 
 ```bash
 npm install
-npm run dev        # extension.js 开发模式，自动加载到 Chrome
-npm run build      # 产出 dist/chromium/（extension build）
-npm run typecheck  # vue-tsc 类型检查（extension.js 4.x 用 rspack 编译，不查类型，需单独跑）
+npm run dev        # 开发模式：监听源码变化并产出 dist/chromium/，自动重载
+npm run build      # 生产构建：产出 dist/chromium/
+npm run typecheck  # vue-tsc 类型检查（extension.js 编译不查类型，需单独跑）
 ```
 
-Chrome 中加载：`chrome://extensions` -> 开发者模式 -> 加载已解压的扩展程序 -> 选择 `dist/chromium`。
-
-## 结构
-
-```
-manifest.json               MV3：popup 入口 / 权限（无 background）
-src/
-  popup/                    A1：入口按钮 + 书签总数
-  lib/                      纯逻辑：tree / layout / storage / connectivity / trash / cleanup / search / dedupe / io / dragGuard / icons
-  stores/                   Pinia：bookmarks / positions / viewport / connectivity / trash / sidebar / theme / locale / settings / toast / dedupe / io
-  i18n/                     vue-i18n（zh-CN / zh-TW / en / ja / ko）
-pages/
-  canvas/                   A2：全屏画布页（extension.js 约定：pages/ 下的 html 自动构建）
-    composables/
-      useCanvasTransform.ts A3/A4/A6：Ctrl+滚轮光标锚点缩放、滚轮/双指平移、空白拖拽平移
-      useDragAndDrop.ts     C 域：拖表头移表 / 拖行移书签（插入线 + 高亮）
-      useSidebarDrag.ts     侧边栏树内拖拽（落点槽 + 拖入目录 + 环检测）
-    components/
-      CanvasStage.vue       transform 容器 + 事件汇合
-      Sidebar.vue           侧边栏外壳（调宽 / 折叠）
-      SidebarTreeNode.vue   递归目录节点 + 书签叶行
-      DirectoryTable.vue    B 域：目录表
-      BookmarkRow.vue       B4/D/E1：书签行
-      SubdirRow.vue         B5：子目录行（点击定位）
-      CanvasControls.vue    A5：右下角控件（主题/语言/去重/导入导出入口）
-      ViewControls.vue      A5 拆分：视图控件（缩放/复位/适应/布局/打乱）
-      SearchBox.vue         I 域：搜索框（Ctrl+F 唤起，实时定位/循环匹配）
-      DedupeView.vue        K 域：去重全屏覆盖视图
-      ImportPreviewModal.vue L 域：导入预览
-      TrashView.vue         E 域：回收站全屏覆盖
-      ToastHost.vue         G1/G2
-tests/
-  unit/                     vitest：layout / storage / connectivity / tree / trash / cleanup / search / dedupe / io / icons / dragGuard + store 层（bookmarks actions/reconcile、io、dedupe）
-  e2e/                      Playwright 烟囱：打开画布见到表格
-```
-
-注意：画布页在构建产物中的路径为 `pages/canvas.html`，打开用
-`chrome.runtime.getURL('pages/canvas.html')`。样式统一放在各页面目录的 `styles.css`（v1 构建链与
-vue SFC `<style>` 块不兼容；4.x 未复测，沿用现状）。
+**加载到 Chrome**：打开 `chrome://extensions` → 开启「开发者模式」→「加载已解压的扩展程序」→ 选择 `dist/chromium` 目录。点击工具栏弹窗中的按钮即可打开画布页。
 
 ## 测试
 
 ```bash
-npm test        # vitest 单测
-npm run build   # e2e 前置：需要 dist/
-npm run e2e     # Playwright（需系统 Chromium，headed 模式）
+npm test             # vitest 单测（一次性）
+npm run test:watch   # vitest watch 模式
+npm run build        # e2e 前置：需要 dist/chromium/
+npm run e2e          # Playwright 烟囱测试（需系统安装 Chromium，headed 模式）
 ```
 
-## 行为要点
+## 打包发布
 
-- 打开画布时拉全树（`getTree`）扁平化；期间监听 `onCreated/onMoved/onRemoved` 实时对账（以事件 payload 为准，幂等）
-- 拖拽全部基于 pointer 事件；拖表头移动整表（持久化到 `fb_positions`），拖书签行走 `chrome.bookmarks.move`，失败 toast + 回滚
-- 位置/视口读写失败自动降级内存态（`console.warn`），不阻塞使用
-- 连通性逐条按点击触发，结果按 URL 会话内缓存，重开画布重新检测
+```bash
+npm run pack         # tools/pack.mjs：将 dist 打包为可分发的 zip
+```
