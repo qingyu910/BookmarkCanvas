@@ -8,6 +8,18 @@
     "default_popup": "src/popup/index.html",
     "default_title": "BookmarkCanvas"
   },
+  "background": {
+    "service_worker": "src/background.ts"
+  },
+  "commands": {
+    "open-canvas": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+B",
+        "mac": "Command+Shift+B"
+      },
+      "description": "__MSG_cmdOpenCanvas__"
+    }
+  },
   "permissions": ["bookmarks", "storage"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "icons": {

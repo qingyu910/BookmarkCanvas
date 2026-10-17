@@ -10,6 +10,7 @@ import { useConnectivityStore } from '../../../src/stores/connectivity'
 import { useToastStore } from '../../../src/stores/toast'
 import { useSettingsStore } from '../../../src/stores/settings'
 import { useCtxMenuStore } from '../../../src/stores/ctxMenu'
+import { usePinsStore } from '../../../src/stores/pins'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { isDomainRemap, isRedirected, type ConnStatus } from '../../../src/lib/connectivity'
 import { shouldSuppressClick } from '../../../src/lib/dragGuard'
@@ -31,6 +32,7 @@ const connectivity = useConnectivityStore()
 const toast = useToastStore()
 const settings = useSettingsStore()
 const { t, locale } = useI18n()
+const pins = usePinsStore()
 
 /** 删除确认弹窗状态 */
 const confirmVisible = ref(false)
@@ -277,6 +279,12 @@ function onRowContextMenu(e: MouseEvent) {
           },
           { id: 'move', label: t('ctx.moveTo'), icon: ICONS.STATUS_REMAP, disabled: children.length === 0, children },
           { id: 'copy', label: t('ctx.copyLink'), icon: ICONS.CLONE, run: () => void ctx.copyLink(it.url) },
+          {
+            id: 'pin',
+            label: pins.has(it.id) ? t('ctx.unpin') : t('ctx.pin'),
+            icon: ICONS.KEEP,
+            run: () => void pins.toggle(it.id),
+          },
         ],
       },
       {

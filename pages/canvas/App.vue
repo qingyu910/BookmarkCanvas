@@ -12,6 +12,7 @@ import { useSettingsStore } from '../../src/stores/settings'
 import { useSidebarStore } from '../../src/stores/sidebar'
 import { useLocaleStore } from '../../src/stores/locale'
 import { useTrashStore } from '../../src/stores/trash'
+import { usePinsStore } from '../../src/stores/pins'
 import CanvasStage from './components/CanvasStage.vue'
 
 const bookmarks = useBookmarksStore()
@@ -22,6 +23,7 @@ const settings = useSettingsStore()
 const sidebar = useSidebarStore()
 const locale = useLocaleStore()
 const trash = useTrashStore()
+const pins = usePinsStore()
 
 const ready = ref(false)
 let detach: (() => void) | null = null
@@ -35,6 +37,7 @@ onMounted(async () => {
     sidebar.load(),
     locale.init(),
     trash.load(),
+    pins.load(),
   ])
   await bookmarks.load()
   // 默认展开第一级目录（依赖书签树就绪；旧版折叠数据在此迁移）

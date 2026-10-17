@@ -41,6 +41,7 @@ const EXPECTED_KEYS = [
   'LIST_VIEW',
   'GRID_VIEW',
   'CLONE',
+  'COPY_MD',
   'UNIQUE',
   'IMPORT',
   'EXPORT',
@@ -51,7 +52,7 @@ const EXPECTED_KEYS = [
 ] as const
 
 describe('ICONS 常量表', () => {
-  it('包含全部 45 个槽位，无多余键', () => {
+  it('包含全部 46 个槽位，无多余键', () => {
     expect(Object.keys(ICONS).sort()).toEqual([...EXPECTED_KEYS].sort())
   })
 

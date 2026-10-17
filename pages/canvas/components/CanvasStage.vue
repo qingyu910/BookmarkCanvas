@@ -49,6 +49,11 @@ const trashOpen = ref(false)
 const dedupeOpen = ref(false)
 const importOpen = ref(false)
 
+// popup 快捷入口直达（canvas.html?view=trash|dedupe）
+const viewParam = new URLSearchParams(location.search).get('view')
+if (viewParam === 'trash') trashOpen.value = true
+else if (viewParam === 'dedupe') dedupeOpen.value = true
+
 const rootEl = ref<HTMLElement | null>(null)
 const transform = useCanvasTransform(() => rootEl.value)
 const sidebarDrag = useSidebarDrag()

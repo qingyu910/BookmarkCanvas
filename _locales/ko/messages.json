@@ -1,4 +1,11 @@
 {
-  "extName": { "message": "BookmarkCanvas" },
-  "extDescription": { "message": "북마크 캔버스: 모든 폴더를 표로 펼쳐 드래그 정리 및 연결 확인 지원" }
+  "extName": {
+    "message": "BookmarkCanvas"
+  },
+  "extDescription": {
+    "message": "북마크 캔버스: 모든 폴더를 표로 펼쳐 드래그 정리 및 연결 확인 지원"
+  },
+  "cmdOpenCanvas": {
+    "message": "북마크 캔버스 열기"
+  }
 }

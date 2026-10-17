@@ -22,6 +22,7 @@ import {
   faCircleQuestion,
   faCircleXmark,
   faClone,
+  faCode,
   faExpand,
   faEye,
   faEyeSlash,
@@ -90,7 +91,8 @@ export const ICONS = {
   BROOM: faBroom, // 清除空目录
   LIST_VIEW: faList, // 回收站：列表视图
   GRID_VIEW: faGrip, // 回收站：网格视图
-  CLONE: faClone, // 去重入口（K 域）
+  CLONE: faClone, // 去重入口（K 域）/ 复制 URL
+  COPY_MD: faCode, // 复制 Markdown 链接（popup）
   UNIQUE: faCheckDouble, // 去重：未发现重复
   IMPORT: faFileImport, // 导入书签（L 域）
   EXPORT: faFileExport, // 导出书签（L 域）

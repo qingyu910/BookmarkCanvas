@@ -1,43 +1,298 @@
 <script setup lang="ts">
 /**
- * Popup 仅作入口（A1）：打开画布按钮 + 书签总数显示。
+ * Popup 快速取用面板（A1 -> A3 重构）。
+ * 搜索直达（复用 lib/search.ts，DFS 先序）+ 固定书签区 + 最近添加 + 快捷入口 + 状态摘要。
+ * 键盘流：↑↓ 循环选择；Enter 新标签 / Shift+Enter 新窗口 / Ctrl(Cmd)+Enter 后台标签；Esc 清空。
+ * 行尾悬停操作：复制 URL / 复制 Markdown 链接 / 固定切换（pins store 持久化，与画布右键菜单共用）。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useBookmarksStore } from '../stores/bookmarks'
+import { usePinsStore } from '../stores/pins'
 import { useThemeStore } from '../stores/theme'
 import { useLocaleStore } from '../stores/locale'
+import { useTrashStore } from '../stores/trash'
+import { searchBookmarks } from '../lib/search'
+import { findDuplicates } from '../lib/dedupe'
+import { ICONS } from '../lib/icons'
+import type { BookmarkNode } from '../lib/tree'
+
+type BookmarkItem = BookmarkNode & { url: string; parentId: string }
+type Section = 'pinned' | 'recent' | 'result'
+interface Row {
+  node: BookmarkItem
+  pinned: boolean
+  section: Section
+}
 
 const bookmarks = useBookmarksStore()
+const pins = usePinsStore()
 const theme = useThemeStore()
 const locale = useLocaleStore()
-const loading = ref(true)
+const trash = useTrashStore()
+const { t } = useI18n()
+
+const query = ref('')
+const sel = ref(0)
+const inputEl = ref<HTMLInputElement | null>(null)
+let detachPins: (() => void) | null = null
+let copiedTimer: ReturnType<typeof setTimeout> | null = null
+
+const loading = computed(() => !bookmarks.loaded)
+const unavailable = computed(() => bookmarks.apiUnavailable)
+
+/** 全部可打开书签（url != null） */
+function bookmarksOf(): BookmarkItem[] {
+  const out: BookmarkItem[] = []
+  for (const node of Object.values(bookmarks.tree.nodes)) {
+    if (node.url != null && node.parentId != null) out.push(node as BookmarkItem)
+  }
+  return out
+}
+
+/** 最近添加：dateAdded 最新的 3 条（排除已固定，避免与固定区重复） */
+const recentList = computed<BookmarkItem[]>(() => {
+  const pinnedSet = new Set(pins.ids)
+  return bookmarksOf()
+    .filter((n) => !pinnedSet.has(n.id))
+    .sort((a, b) => b.dateAdded - a.dateAdded)
+    .slice(0, 3)
+})
+
+/** 搜索结果（DFS 先序，截前 6 条） */
+const resultList = computed<BookmarkItem[]>(() => {
+  const q = query.value.trim()
+  if (!q) return []
+  return searchBookmarks(bookmarks.tree, bookmarks.rootId, q)
+    .flatMap((id) => {
+      const n = bookmarks.bookmark(id)
+      return n ? [n] : []
+    })
+    .slice(0, 6)
+})
+
+const showResults = computed(() => query.value.trim().length > 0)
+
+const rows = computed<Row[]>(() => {
+  if (showResults.value) {
+    return resultList.value.map((node) => ({
+      node,
+      pinned: pins.has(node.id),
+      section: 'result' as const,
+    }))
+  }
+  return [
+    ...pins.pinned.map((node) => ({ node, pinned: true, section: 'pinned' as const })),
+    ...recentList.value.map((node) => ({ node, pinned: false, section: 'recent' as const })),
+  ]
+})
+
+// 固定/取消固定会让行数变化（recent 排除已固定），clamp 选中项
+watch(
+  () => rows.value.length,
+  (len) => {
+    if (sel.value >= len) sel.value = Math.max(0, len - 1)
+  },
+)
+
+/** 去重可清理数（重复组内除保留项外均可删），快捷入口角标 */
+const dupCount = computed(() =>
+  bookmarks.loaded && !bookmarks.apiUnavailable
+    ? findDuplicates(bookmarks.tree).reduce((n, g) => n + g.members.length - 1, 0)
+    : 0,
+)
+
+// ---- 行为 ----
+
+function canvasUrl(view?: 'trash' | 'dedupe'): string {
+  const base = chrome.runtime.getURL('pages/canvas.html')
+  return view ? `${base}?view=${view}` : base
+}
+
+function openCanvas(view?: 'trash' | 'dedupe') {
+  chrome.tabs.create({ url: canvasUrl(view) })
+  window.close()
+}
+
+/** Enter 新标签前台 / Shift+Enter 新窗口 / Ctrl(Cmd)+Enter 后台标签 */
+function openRow(row: Row, opts: { window?: boolean; background?: boolean } = {}) {
+  if (opts.window) void chrome.windows.create({ url: row.node.url, focused: true })
+  else chrome.tabs.create({ url: row.node.url, active: opts.background !== true })
+  window.close()
+}
+
+const copied = ref<string | null>(null)
+
+async function copyRow(row: Row, kind: 'url' | 'md') {
+  try {
+    const text =
+      kind === 'md' ? `[${row.node.title || row.node.url}](${row.node.url})` : row.node.url
+    await navigator.clipboard.writeText(text)
+    copied.value = `${row.node.id}:${kind}`
+    if (copiedTimer) clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => (copied.value = null), 1200)
+  } catch {
+    // 复制失败静默：popup 生命周期短，不引入 toast 基建
+  }
+}
+
+async function togglePin(row: Row) {
+  await pins.toggle(row.node.id)
+}
+
+// ---- 键盘流 ----
+
+function onKeydown(e: KeyboardEvent) {
+  const len = rows.value.length
+  if (e.key === 'ArrowDown') {
+    if (len) {
+      sel.value = (sel.value + 1) % len
+      e.preventDefault()
+    }
+  } else if (e.key === 'ArrowUp') {
+    if (len) {
+      sel.value = (sel.value - 1 + len) % len
+      e.preventDefault()
+    }
+  } else if (e.key === 'Enter') {
+    e.preventDefault()
+    const row = rows.value[sel.value]
+    if (row) openRow(row, { window: e.shiftKey, background: e.ctrlKey || e.metaKey })
+  } else if (e.key === 'Escape') {
+    query.value = ''
+    sel.value = 0
+  }
+}
+
+// ---- 展示辅助 ----
+
+const FAV_COLORS = ['#378ADD', '#7F77DD', '#1D9E75', '#BA7517', '#D85A30', '#D4537E']
+
+function hostOf(node: BookmarkItem): string {
+  try {
+    return new URL(node.url).hostname
+  } catch {
+    return node.url
+  }
+}
+
+function colorOf(node: BookmarkItem): string {
+  const s = hostOf(node) || node.title || node.url
+  let h = 7
+  for (const ch of s) h = (h * 31 + (ch.codePointAt(0) ?? 0)) | 0
+  return FAV_COLORS[Math.abs(h) % FAV_COLORS.length]
+}
+
+function letterOf(node: BookmarkItem): string {
+  const s = (node.title || hostOf(node) || node.url).trim()
+  return s ? s.charAt(0).toUpperCase() : '?'
+}
+
+function sectionLabel(section: Section): string {
+  if (section === 'pinned') return t('popup.pinned')
+  if (section === 'recent') return t('popup.recent')
+  return `${t('popup.results')} · ${rows.value.length}`
+}
 
 onMounted(async () => {
   void theme.init()
   void locale.init()
+  detachPins = pins.attachStorageListener()
+  await Promise.all([pins.load(), trash.load()])
   await bookmarks.load()
-  loading.value = false
+  inputEl.value?.focus()
 })
 
-const total = computed(() => bookmarks.bookmarkCount)
-const unavailable = computed(() => bookmarks.apiUnavailable)
-
-function openCanvas() {
-  chrome.tabs.create({ url: chrome.runtime.getURL('pages/canvas.html') })
-  window.close()
-}
+onBeforeUnmount(() => {
+  detachPins?.()
+  if (copiedTimer) clearTimeout(copiedTimer)
+})
 </script>
 
 <template>
   <div class="popup">
-    <h1 class="title">BookmarkCanvas</h1>
-    <p class="count" :data-loading="loading">
-      <template v-if="loading">{{ $t('popup.loadingBookmarks') }}</template>
-      <template v-else-if="unavailable">{{ $t('popup.apiUnavailable') }}</template>
-      <template v-else>{{ $t('popup.bookmarkCount', { count: total }) }}</template>
-    </p>
-    <button class="open" type="button" :disabled="unavailable" @click="openCanvas">
-      {{ $t('popup.openCanvas') }}
-    </button>
+    <div class="search-wrap">
+      <FontAwesomeIcon :icon="ICONS.SEARCH" class="search-ico" />
+      <input
+        ref="inputEl"
+        v-model="query"
+        class="search"
+        type="text"
+        :placeholder="$t('popup.searchPh')"
+        :disabled="unavailable"
+        spellcheck="false"
+        autocomplete="off"
+        @keydown="onKeydown"
+      />
+    </div>
+
+    <div v-if="loading" class="empty">{{ $t('popup.loadingBookmarks') }}</div>
+    <div v-else-if="unavailable" class="empty">{{ $t('popup.apiUnavailable') }}</div>
+    <div v-else class="list">
+      <template v-if="rows.length">
+        <template v-for="(row, i) in rows" :key="row.node.id">
+          <div v-if="i === 0 || rows[i - 1].section !== row.section" class="sec">
+            {{ sectionLabel(row.section) }}
+          </div>
+          <div class="row" :class="{ sel: i === sel }" @click="openRow(row)" @mouseenter="sel = i">
+            <span class="fav" :style="{ background: colorOf(row.node) }">{{ letterOf(row.node) }}</span>
+            <span class="meta">
+              <span class="t">{{ row.node.title || row.node.url }}</span>
+              <span class="d">{{ hostOf(row.node) }}</span>
+            </span>
+            <span class="ops" @click.stop @pointerdown.stop>
+              <button
+                type="button"
+                class="op"
+                :class="{ on: row.pinned }"
+                :title="row.pinned ? $t('popup.unpin') : $t('popup.pin')"
+                :aria-label="row.pinned ? $t('popup.unpin') : $t('popup.pin')"
+                @click="togglePin(row)"
+              >
+                <FontAwesomeIcon :icon="ICONS.KEEP" />
+              </button>
+              <button
+                type="button"
+                class="op"
+                :title="$t('popup.copyUrl')"
+                :aria-label="$t('popup.copyUrl')"
+                @click="copyRow(row, 'url')"
+              >
+                <FontAwesomeIcon :icon="copied === row.node.id + ':url' ? ICONS.SAVE : ICONS.CLONE" />
+              </button>
+              <button
+                type="button"
+                class="op"
+                :title="$t('popup.copyMd')"
+                :aria-label="$t('popup.copyMd')"
+                @click="copyRow(row, 'md')"
+              >
+                <FontAwesomeIcon :icon="copied === row.node.id + ':md' ? ICONS.SAVE : ICONS.COPY_MD" />
+              </button>
+            </span>
+          </div>
+        </template>
+      </template>
+      <div v-else class="empty">{{ showResults ? $t('popup.noResult') : $t('popup.noData') }}</div>
+    </div>
+
+    <div class="quick">
+      <button type="button" class="quick-btn primary" :disabled="unavailable" @click="openCanvas()">
+        <FontAwesomeIcon :icon="ICONS.BOOKMARK" />{{ $t('popup.openCanvas') }}
+      </button>
+      <button type="button" class="quick-btn" :disabled="unavailable" @click="openCanvas('trash')">
+        <FontAwesomeIcon :icon="ICONS.TRASH" />{{ $t('trash.open') }}
+        <span v-if="trash.count" class="cnt">{{ trash.count }}</span>
+      </button>
+      <button type="button" class="quick-btn" :disabled="unavailable" @click="openCanvas('dedupe')">
+        <FontAwesomeIcon :icon="ICONS.CLONE" />{{ $t('dedupe.open') }}
+        <span v-if="dupCount" class="cnt">{{ dupCount }}</span>
+      </button>
+    </div>
+
+    <div class="foot">
+      <span>{{ $t('popup.bookmarkCount', { count: bookmarks.bookmarkCount }) }}</span>
+      <span>{{ $t('popup.trashStat', { count: trash.count }) }}</span>
+    </div>
   </div>
 </template>

@@ -1,4 +1,11 @@
 {
-  "extName": { "message": "BookmarkCanvas" },
-  "extDescription": { "message": "Bookmark canvas: all folders flattened into tables, with drag-to-organize and connectivity checks" }
+  "extName": {
+    "message": "BookmarkCanvas"
+  },
+  "extDescription": {
+    "message": "Bookmark canvas: all folders flattened into tables, with drag-to-organize and connectivity checks"
+  },
+  "cmdOpenCanvas": {
+    "message": "Open the bookmark canvas"
+  }
 }

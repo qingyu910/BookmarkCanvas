@@ -1,4 +1,11 @@
 {
-  "extName": { "message": "BookmarkCanvas" },
-  "extDescription": { "message": "书签画布：所有目录平铺为表格，可拖拽整理、连通性检测" }
+  "extName": {
+    "message": "BookmarkCanvas"
+  },
+  "extDescription": {
+    "message": "书签画布：所有目录平铺为表格，可拖拽整理、连通性检测"
+  },
+  "cmdOpenCanvas": {
+    "message": "打开书签画布"
+  }
 }
