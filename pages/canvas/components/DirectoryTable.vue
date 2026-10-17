@@ -11,6 +11,7 @@ import { useToastStore } from '../../../src/stores/toast'
 import { usePositionsStore } from '../../../src/stores/positions'
 import { TABLE_WIDTH } from '../../../src/lib/layout'
 import { ICONS } from '../../../src/lib/icons'
+import { useCtxMenuStore } from '../../../src/stores/ctxMenu'
 import type { DropTarget } from '../composables/useDragAndDrop'
 import BookmarkRow from './BookmarkRow.vue'
 import SubdirRow from './SubdirRow.vue'
@@ -47,6 +48,7 @@ const bookmarks = useBookmarksStore()
 const connectivity = useConnectivityStore()
 const toast = useToastStore()
 const positions = usePositionsStore()
+const ctxMenu = useCtxMenuStore()
 const { t } = useI18n()
 
 const dir = computed(() => bookmarks.directory(props.dirId))
@@ -101,6 +103,11 @@ let nameCancelled = false
 
 function startEditName(e: MouseEvent) {
   e.stopPropagation()
+  beginEditName()
+}
+
+/** 无参版：右键菜单「重命名」复用 */
+function beginEditName() {
   if (!dir.value) return
   nameDraft.value = dir.value.title
   nameCancelled = false
@@ -131,6 +138,11 @@ const deleteConfirmVisible = ref(false)
 /** 空目录免确认直接删（用户需求）；非空弹确认 */
 function onRequestDelete(e: MouseEvent) {
   e.stopPropagation()
+  requestDelete()
+}
+
+/** 无参版：右键菜单「删除目录」复用（确认策略与按钮一致） */
+function requestDelete() {
   if (isEmpty.value) {
     performDelete()
     return
@@ -158,6 +170,11 @@ const newDirTitleRef = ref<HTMLInputElement | null>(null)
 
 function startNewBookmark(e: PointerEvent) {
   e.stopPropagation()
+  beginNewBookmark()
+}
+
+/** 无参版：右键菜单「新建书签」复用 */
+function beginNewBookmark() {
   creatingBookmark.value = true
   newBmTitle.value = ''
   newBmUrl.value = ''
@@ -183,6 +200,11 @@ function cancelNewBookmark() {
 
 function startNewDir(e: PointerEvent) {
   e.stopPropagation()
+  beginNewDir()
+}
+
+/** 无参版：右键菜单「新建子目录」复用 */
+function beginNewDir() {
   creatingDir.value = true
   newDirTitle.value = ''
   nextTick(() => newDirTitleRef.value?.focus())
@@ -202,6 +224,54 @@ async function commitNewDir() {
 function cancelNewDir() {
   creatingDir.value = false
 }
+
+// ---- 表格右键菜单（N 域，方案 D）----
+// 表头/表体空白均视为该目录对象；书签行/编辑态自行处理（行 stopPropagation、
+// 编辑态保留原生菜单）；右键拖拽平移结束时不弹（ctxMenu.suppressNext）。
+function onTableContextMenu(e: MouseEvent) {
+  if (!dir.value) return
+  if (editingName.value) return // 重命名输入框保留浏览器原生菜单
+  if (ctxMenu.suppressNext) return
+  e.preventDefault()
+  e.stopPropagation()
+  ctxMenu.open({
+    x: e.clientX,
+    y: e.clientY,
+    header: { kind: 'dir', title: dir.value.title || t('common.untitled'), subtitle: dir.value.path },
+    groups: [
+      {
+        label: t('ctx.groupNew'),
+        items: [
+          { id: 'newBookmark', label: t('dir.newBookmark'), icon: ICONS.BOOKMARK, run: beginNewBookmark },
+          { id: 'newSubdir', label: t('dir.newSubdir'), icon: ICONS.FOLDER, run: beginNewDir },
+        ],
+      },
+      {
+        label: t('ctx.groupEdit'),
+        items: [
+          {
+            id: 'checkAll',
+            label: batchChecking.value ? t('conn.batchChecking') : t('conn.batchCheck'),
+            icon: ICONS.CHECK_ALL,
+            disabled: batchChecking.value,
+            run: () => {
+              void checkAll()
+            },
+          },
+          { id: 'rename', label: t('common.rename'), icon: ICONS.EDIT, disabled: isRoot.value, run: beginEditName },
+          { id: 'locate', label: t('ctx.locate'), icon: ICONS.FIT, run: () => emit('navigate', props.dirId) },
+        ],
+      },
+      {
+        label: t('ctx.groupDanger'),
+        danger: true,
+        items: [
+          { id: 'delete', label: t('common.delete'), icon: ICONS.DELETE, danger: true, disabled: isRoot.value, run: requestDelete },
+        ],
+      },
+    ],
+  })
+}
 </script>
 
 <template>
@@ -211,6 +281,7 @@ function cancelNewDir() {
     :style="style"
     :data-dir-id="dirId"
     @pointerdown.capture="onRaise"
+    @contextmenu="onTableContextMenu"
   >
     <!-- 表头 = 目录名 + 父路径，兼作整表拖拽手柄（B3/C1）；右侧为目录操作按钮 -->
     <div class="fb-table-header" @pointerdown="(e) => emit('headerPointerdown', e)">

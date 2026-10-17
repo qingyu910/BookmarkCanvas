@@ -4,10 +4,12 @@
  * - 可折叠（收成窄条）、可拖分隔条调宽（fb_sidebar 持久化）
  * - 完整书签树：目录可展开/折叠、书签为叶子
  * - 单击定位、双击编辑、删除、拖拽移动（见 SidebarTreeNode）
+ * - 头部工具区：新建书签/新建文件夹（落点书签栏根，内联命名经 ctx 分发到树节点）
  * - 底部工具区：语言切换（从右上角控件区迁入）
  * 拖拽事件在此挂窗口监听（与画布拖拽独立），命中检测走 useSidebarDrag。
  */
 import { computed, onBeforeUnmount, onMounted, provide, ref } from 'vue'
+import type { Ref } from 'vue'
 import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useSidebarStore } from '../../../src/stores/sidebar'
 import { useLocaleStore } from '../../../src/stores/locale'
@@ -85,15 +87,62 @@ function onLangKey(e: KeyboardEvent) {
   if (e.key === 'Escape') langOpen.value = false
 }
 
+const rootId = computed(() => bookmarks.rootId)
+/** 顶层目录（跳过空名的根容器，直接渲染书签栏/其他书签等） */
+const topDirIds = computed(() => (rootId.value ? bookmarks.childSubdirs(rootId.value) : []))
+
+// ---- 新建文件夹（N 域）----
+// 头部按钮落在书签栏根（root 的第一个目录子级，与 io.ts bookmarkBarIdOf 同语义）；
+// 节点级入口由 SidebarTreeNode 经 ctx.folderCreate.open 发起。
+// 状态 = 正在内联命名的目录 id；保存/取消由树节点完成并调 close。
+const creatingFolderIn = ref<string | null>(null)
+const folderCreate = {
+  targetId: creatingFolderIn as Ref<string | null>,
+  open(dirId: string) {
+    sidebar.ensureExpanded(dirId)
+    creatingFolderIn.value = dirId
+  },
+  close() {
+    creatingFolderIn.value = null
+  },
+}
+// ---- 新建书签（N 域）：与新建文件夹同构，内联行为 标题+URL 双输入 ----
+const creatingBookmarkIn = ref<string | null>(null)
+const bookmarkCreate = {
+  targetId: creatingBookmarkIn as Ref<string | null>,
+  open(dirId: string) {
+    sidebar.ensureExpanded(dirId)
+    creatingBookmarkIn.value = dirId
+  },
+  close() {
+    creatingBookmarkIn.value = null
+  },
+}
+/** 书签栏 = 根的第一个目录子级（Chrome 固定顺序：书签栏/其他书签/移动设备书签） */
+const bookmarkBarId = computed<string | null>(() => {
+  const rid = rootId.value
+  if (!rid) return null
+  for (const id of bookmarks.rawChildren(rid)) {
+    if (bookmarks.tree.nodes[id]?.url == null) return id
+  }
+  return null
+})
+
+function startFolderInBookmarkBar() {
+  if (bookmarkBarId.value) folderCreate.open(bookmarkBarId.value)
+}
+
+function startBookmarkInBookmarkBar() {
+  if (bookmarkBarId.value) bookmarkCreate.open(bookmarkBarId.value)
+}
+
 provide('fb-sidebar-ctx', {
   locateDir: (dirId: string) => emit('locate', dirId),
   locateBookmark: (id: string) => emit('locateBookmark', id),
   drag,
+  folderCreate,
+  bookmarkCreate,
 })
-
-const rootId = computed(() => bookmarks.rootId)
-/** 顶层目录（跳过空名的根容器，直接渲染书签栏/其他书签等） */
-const topDirIds = computed(() => (rootId.value ? bookmarks.childSubdirs(rootId.value) : []))
 /** 有子项的目录 id（一键展开的目标集合；折叠按钮恒可用） */
 const collapsibleDirIds = computed(() =>
   bookmarks.directoryIds.filter(
@@ -174,6 +223,8 @@ const dropLineTop = computed(() => {
           {{ bookmarks.bookmarkCount }}
         </span>
         <div class="sidebar-tools">
+          <button type="button" class="sidebar-tool-btn" :title="$t('dir.newBookmark')" :aria-label="$t('dir.newBookmark')" :disabled="!bookmarkBarId" @click="startBookmarkInBookmarkBar"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></button>
+          <button type="button" class="sidebar-tool-btn" :title="$t('sidebar.newFolder')" :aria-label="$t('sidebar.newFolder')" :disabled="!bookmarkBarId" @click="startFolderInBookmarkBar"><FontAwesomeIcon :icon="ICONS.FOLDER_PLUS" /></button>
           <button type="button" class="sidebar-tool-btn" :title="$t('sidebar.collapseAll')" :aria-label="$t('sidebar.collapseAll')" :disabled="!collapsibleDirIds.length" @click="collapseAllDirs"><FontAwesomeIcon :icon="ICONS.COLLAPSE_ALL" /></button>
           <button type="button" class="sidebar-tool-btn" :title="$t('sidebar.expandAll')" :aria-label="$t('sidebar.expandAll')" :disabled="!hasCollapsedDir" @click="expandAllDirs"><FontAwesomeIcon :icon="ICONS.EXPAND_ALL" /></button>
           <button type="button" class="collapse-btn" :title="$t('sidebar.collapseSidebar')" :aria-label="$t('sidebar.collapseSidebar')" @click="sidebar.toggleCollapse"><FontAwesomeIcon :icon="ICONS.SIDEBAR_HIDE" /></button>

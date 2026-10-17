@@ -28,6 +28,7 @@ import {
   faFileExport,
   faFileImport,
   faFolder,
+  faFolderPlus,
   faGlobe,
   faGrip,
   faHouse,
@@ -66,6 +67,7 @@ export const ICONS = {
   EDIT: faPencil,
   DELETE: faTrashCan,
   FOLDER: faFolder,
+  FOLDER_PLUS: faFolderPlus, // 侧边栏：新建文件夹
   STATUS_PENDING: faCircleQuestion,
   STATUS_CHECKING: faSpinner,
   STATUS_REACHABLE: faCircleCheck,

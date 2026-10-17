@@ -22,6 +22,7 @@
 - 拖表头移动整表；拖行移动书签到任意表格（显示插入线与目标高亮）；拖侧边栏树节点调整目录层级（自带环检测，不可拖入自身/后代）
 - 表内直接新建书签/子目录，支持改名、编辑、删除（二次确认可关闭）
 - 一键级联清除空目录（带确认清单）
+- 自定义右键菜单（分区富信息风格，替代浏览器原生菜单）：书签行（打开/编辑/检测/移动到目录/复制/删除，头部带对象预览与连通状态点）、目录表格（新建/批量检测/重命名/定位/删除）、画布空白（重新布局/打乱/适应/复位）、侧边栏树节点（定位/展开折叠/新建/重命名/删除）；右键拖拽平移画布不弹菜单
 
 **连通性检测**
 - 逐条点击检测，不走后台批量探测；2xx/3xx 可达、4xx/5xx 不可达、疑似 WAF 拦截标记为 uncertain
@@ -66,7 +67,7 @@ src/
     icons.ts / iconThemes.ts  FontAwesome 图标常量与主题
   stores/                     Pinia 状态层（乐观更新 + chrome 事件对账）
     bookmarks / positions / viewport / connectivity / trash
-    sidebar / theme / locale / settings / toast / dedupe / io
+    sidebar / theme / locale / settings / toast / dedupe / io / ctxMenu
   i18n/                       vue-i18n 文案（zh-CN / zh-TW / en / ja / ko）
   components/                 FbIcon 图标组件
 pages/
@@ -74,7 +75,7 @@ pages/
     components/               CanvasStage（transform 容器 + 事件汇合）、DirectoryTable、
                               BookmarkRow、Sidebar、SidebarTreeNode、SearchBox、
                               TrashView、DedupeView、ImportPreviewModal、
-                              CanvasControls、ViewControls、ToastHost 等
+                              CanvasControls、ViewControls、ToastHost、CtxMenu 等
     composables/              useCanvasTransform（缩放平移）、useDragAndDrop（画布拖拽）、
                               useSidebarDrag（树内拖拽）
 tests/

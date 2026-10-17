@@ -46,6 +46,17 @@ describe('bookmarks store actions（乐观更新 + 回滚）', () => {
     vi.mocked(chrome.bookmarks.removeTree).mockResolvedValue(undefined)
   })
 
+  it('directoryIds：排除根容器（根不可有子节点，混入会导致移动/渲染异常）', async () => {
+    const bookmarks = await loadStore()
+    expect(bookmarks.rootId).toBe('0')
+    expect(bookmarks.directoryIds).not.toContain('0')
+    // 顶层固定容器（书签栏）与普通目录仍在集合内
+    expect(bookmarks.directoryIds).toContain('1')
+    expect(bookmarks.directoryIds).toContain('d1')
+    // 书签不入集合
+    expect(bookmarks.directoryIds).not.toContain('b1')
+  })
+
   describe('moveBookmark', () => {
     it('成功：跨目录移动后 childIds 同步迁移', async () => {
       const bookmarks = await loadStore()

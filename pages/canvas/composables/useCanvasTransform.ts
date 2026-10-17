@@ -7,6 +7,7 @@
 
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useViewportStore } from '../../../src/stores/viewport'
+import { useCtxMenuStore } from '../../../src/stores/ctxMenu'
 
 /** 缩放范围（A3）：0.2x ~ 3x */
 const MIN_SCALE = 0.2
@@ -23,6 +24,7 @@ const ZOOM_FACTOR_MIN = 1 / ZOOM_FACTOR_MAX
 
 export function useCanvasTransform(rootEl: () => HTMLElement | null) {
   const viewport = useViewportStore()
+  const ctxMenu = useCtxMenuStore()
   const state = reactive({ scale: viewport.scale, tx: viewport.tx, ty: viewport.ty })
   /** 拖拽平移进行中，用于抑制表格 hover 效果 */
   const panning = ref(false)
@@ -97,8 +99,6 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
 
   let panStart: { x: number; y: number; tx: number; ty: number; button: number } | null = null
   let panMoved = false
-  /** 右键拖拽刚结束，需要吞掉随后触发的 contextmenu */
-  let suppressContextMenu = false
 
   // ---- 平移/缩放的 rAF 合帧（性能）：pointermove/wheel 高频触发时每帧最多写一次 state，
   // 避免 Vue 每事件全组件重渲染（103 表规模下 vnode diff + paint 会挤爆帧预算）----
@@ -165,8 +165,9 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
 
   const onPanEnd = (e: PointerEvent) => {
     if (!panStart) return
-    // 右键拖拽平移后吞掉 contextmenu；纯右键单击（未移动）保留原生菜单
-    if (panStart.button === 2 && panMoved) suppressContextMenu = true
+    // 右键拖拽平移后吞掉紧随的 contextmenu（标志存 ctxMenu store，各挂接点开菜单前询问，
+    // 由 CanvasStage 根 handler 消费重置）；纯右键单击（未移动）正常弹自定义菜单
+    if (panStart.button === 2 && panMoved) ctxMenu.suppressNext = true
     panStart = null
     panMoved = false
     panning.value = false
@@ -176,13 +177,6 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
       /* pointer 已释放 */
     }
     persist()
-  }
-
-  const onContextMenu = (e: MouseEvent) => {
-    if (suppressContextMenu) {
-      suppressContextMenu = false
-      e.preventDefault()
-    }
   }
 
   let el: HTMLElement | null = null
@@ -195,7 +189,6 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
     el.addEventListener('pointermove', onPanMove)
     el.addEventListener('pointerup', onPanEnd)
     el.addEventListener('pointercancel', onPanEnd)
-    el.addEventListener('contextmenu', onContextMenu)
   })
 
   onBeforeUnmount(() => {
@@ -205,7 +198,6 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
     el.removeEventListener('pointermove', onPanMove)
     el.removeEventListener('pointerup', onPanEnd)
     el.removeEventListener('pointercancel', onPanEnd)
-    el.removeEventListener('contextmenu', onContextMenu)
   })
 
   return {

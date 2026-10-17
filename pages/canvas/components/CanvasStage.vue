@@ -17,6 +17,7 @@ import { useTrashStore } from '../../../src/stores/trash'
 import { useDedupeStore } from '../../../src/stores/dedupe'
 import { useIoStore } from '../../../src/stores/io'
 import { useToastStore } from '../../../src/stores/toast'
+import { useCtxMenuStore } from '../../../src/stores/ctxMenu'
 import { TABLE_WIDTH, TABLE_HEIGHT, columnLayout, randomLayout, type TablePos } from '../../../src/lib/layout'
 import { searchBookmarks } from '../../../src/lib/search'
 import { collectEmptyDirs } from '../../../src/lib/cleanup'
@@ -30,6 +31,7 @@ import TrashView from './TrashView.vue'
 import DedupeView from './DedupeView.vue'
 import ImportPreviewModal from './ImportPreviewModal.vue'
 import SearchBox from './SearchBox.vue'
+import CtxMenu from './CtxMenu.vue'
 
 const bookmarks = useBookmarksStore()
 const positions = usePositionsStore()
@@ -40,6 +42,7 @@ const trash = useTrashStore()
 const dedupe = useDedupeStore()
 const io = useIoStore()
 const toastStore = useToastStore()
+const ctxMenu = useCtxMenuStore()
 const { t } = useI18n()
 
 const trashOpen = ref(false)
@@ -222,6 +225,38 @@ function shuffle() {
   if (!el) return
   positions.replaceAll(randomLayout(bookmarks.directoryIds, el.clientWidth, el.clientHeight, heightsWithCache(bookmarks.directoryIds)))
   fitContent()
+}
+
+// ---- 画布空白右键菜单（N 域，方案 D）----
+// 表格/行右键在其自身 handler 内 stopPropagation，此处只接「空白处」；
+// 右键拖拽平移结束时 suppressNext 置位：全部挂接点（含此处）均不弹菜单。
+function onStageContextMenu(e: MouseEvent) {
+  if (ctxMenu.suppressNext) {
+    ctxMenu.suppressNext = false
+    e.preventDefault()
+    return
+  }
+  e.preventDefault()
+  ctxMenu.open({
+    x: e.clientX,
+    y: e.clientY,
+    header: {
+      kind: 'canvas',
+      title: t('ctx.canvas'),
+      subtitle: t('sidebar.bookmarkCount', { count: bookmarks.bookmarkCount }),
+    },
+    groups: [
+      {
+        label: t('ctx.groupView'),
+        items: [
+          { id: 'relayout', label: t('controls.relayout'), icon: ICONS.RELAYOUT, run: relayout },
+          { id: 'shuffle', label: t('controls.shuffle'), icon: ICONS.SHUFFLE, run: shuffle },
+          { id: 'fit', label: t('controls.fitContent'), icon: ICONS.FIT, run: fitContent },
+          { id: 'reset', label: t('controls.reset'), icon: ICONS.RESET, run: resetView },
+        ],
+      },
+    ],
+  })
 }
 
 // ---- 侧边栏定位 + 高亮 ----
@@ -423,7 +458,7 @@ function onImportText(text: string) {
     <!-- 专注模式下侧边栏复用自身折叠窄条效果（组件内处理，M 域） -->
     <Sidebar :drag="sidebarDrag" @locate="onLocateDir" @locate-bookmark="onLocateBookmark" />
 
-    <div ref="rootEl" class="stage" :class="{ panning }">
+    <div ref="rootEl" class="stage" :class="{ panning }" @contextmenu="onStageContextMenu">
       <div class="world" :style="containerStyle">
         <DirectoryTable
           v-for="t in tableEntries"
@@ -515,6 +550,9 @@ function onImportText(text: string) {
 
     <!-- 导入预览弹窗（L4） -->
     <ImportPreviewModal v-if="importOpen" @close="importOpen = false" />
+
+    <!-- 全局自定义右键菜单（N 域）：单例，Teleport 到 body -->
+    <CtxMenu />
 
     <!-- 清除空目录确认弹窗（J2）：列出将删清单，超 8 条折叠计数 -->
     <Teleport to="body">

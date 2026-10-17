@@ -40,8 +40,16 @@ export const useBookmarksStore = defineStore('bookmarks', {
   }),
 
   getters: {
+    /**
+     * 目录集合（排除根容器）。
+     * 根（rootId，Chrome 的 '0'）是固定容器且 API 禁止向其添加子节点：
+     * 若混入本集合，画布会渲染出一张「（未命名）」空表、移动目标列表也会出现
+     * 一个必然失败（chrome 拒绝）的根项 —— 表现为「目录换了、书签没动」。
+     */
     directoryIds(state): string[] {
-      return Object.keys(state.tree.nodes).filter((id) => state.tree.nodes[id].url == null)
+      return Object.keys(state.tree.nodes).filter(
+        (id) => state.tree.nodes[id].url == null && id !== state.rootId,
+      )
     },
     directoryCount(): number {
       return this.directoryIds.length

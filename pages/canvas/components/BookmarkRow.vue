@@ -9,6 +9,7 @@ import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useConnectivityStore } from '../../../src/stores/connectivity'
 import { useToastStore } from '../../../src/stores/toast'
 import { useSettingsStore } from '../../../src/stores/settings'
+import { useCtxMenuStore } from '../../../src/stores/ctxMenu'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { isDomainRemap, isRedirected, type ConnStatus } from '../../../src/lib/connectivity'
 import { shouldSuppressClick } from '../../../src/lib/dragGuard'
@@ -43,6 +44,11 @@ let editCancelled = false
 
 function startEdit(e: PointerEvent) {
   e.stopPropagation()
+  beginEdit()
+}
+
+/** 无参版：右键菜单「编辑标题 / URL」复用 */
+function beginEdit() {
   const it = item.value
   if (!it) return
   titleDraft.value = it.title
@@ -156,6 +162,11 @@ function performRemove(id: string) {
 /** 删除按钮：设置开启时直接删，否则弹自定义确认（带「下次不再提醒」勾选） */
 function onDeleteClick(e: PointerEvent) {
   e.stopPropagation()
+  requestDelete()
+}
+
+/** 无参版：右键菜单「删除」复用（确认弹窗 / 直删策略与按钮一致） */
+function requestDelete() {
   const target = item.value
   if (!target) return
   if (settings.skipDeleteConfirm) {
@@ -227,6 +238,55 @@ function onRowAuxClick(e: MouseEvent) {
   if (!item.value?.url) return
   chrome.tabs.create({ url: item.value.url, active: false })
 }
+
+// ---- 右键菜单（N 域，方案 D：预览头 + 打开 / 编辑与整理 / 危险区）----
+const ctx = useCtxMenuStore()
+
+function onRowContextMenu(e: MouseEvent) {
+  const it = item.value
+  if (!it) return
+  if (editing.value) return // 编辑态保留浏览器原生菜单（输入框右键粘贴）
+  if (ctx.suppressNext) return // 右键拖拽平移画布结束，吞掉本次 contextmenu
+  e.preventDefault()
+  e.stopPropagation()
+  const children = ctx.buildMoveTargets(it.id, it.parentId)
+  ctx.open({
+    x: e.clientX,
+    y: e.clientY,
+    header: { kind: 'bookmark', title: it.title || it.url, subtitle: it.url, status: status.value },
+    groups: [
+      {
+        label: t('ctx.groupOpen'),
+        items: [
+          { id: 'open', label: t('ctx.open'), icon: ICONS.STATUS_REDIRECT, run: () => chrome.tabs.create({ url: it.url }) },
+          { id: 'openTab', label: t('ctx.openTab'), run: () => chrome.tabs.create({ url: it.url, active: false }) },
+        ],
+      },
+      {
+        label: t('ctx.groupEdit'),
+        items: [
+          { id: 'edit', label: t('bookmark.editTitle'), icon: ICONS.EDIT, run: beginEdit },
+          {
+            id: 'check',
+            label: t('conn.check'),
+            icon: ICONS.CHECK_ALL,
+            disabled: status.value === 'checking',
+            run: () => {
+              void connectivity.check(it.url, status.value !== 'pending')
+            },
+          },
+          { id: 'move', label: t('ctx.moveTo'), icon: ICONS.STATUS_REMAP, disabled: children.length === 0, children },
+          { id: 'copy', label: t('ctx.copyLink'), icon: ICONS.CLONE, run: () => void ctx.copyLink(it.url) },
+        ],
+      },
+      {
+        label: t('ctx.groupDanger'),
+        danger: true,
+        items: [{ id: 'delete', label: t('common.delete'), icon: ICONS.DELETE, danger: true, run: requestDelete }],
+      },
+    ],
+  })
+}
 </script>
 
 <template>
@@ -241,6 +301,7 @@ function onRowAuxClick(e: MouseEvent) {
     @mouseleave="onCardLeave"
     @click="onRowClick"
     @auxclick="onRowAuxClick"
+    @contextmenu="onRowContextMenu"
   >
     <!-- 编辑模式：标题 + URL 两个输入框 -->
     <template v-if="editing">

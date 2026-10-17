@@ -4,16 +4,20 @@
  * - 三角点击 -> 展开/折叠
  * - 标签单击 -> 定位到画布对应表（ctx.locateDir）
  * - 标签双击 -> 内联改目录名（bookmarks.renameDirectory）
+ * - 新建按钮 -> 内联新建书签/子目录（ctx.bookmarkCreate / ctx.folderCreate，保存才真正 create）
  * - 删除按钮 -> bookmarks.deleteDirectory（空目录直删、非空弹确认；根目录禁用）
  * - 拖拽标签 -> 目录移动（ctx.drag，环检测在 composable）
  * 子项渲染：原始混合顺序（B2 新语义，与画布表格一致），其间插入拖拽落点槽。
  */
-import { computed, inject, ref } from 'vue'
+import { computed, inject, nextTick, ref, watch } from 'vue'
+import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { useSidebarStore } from '../../../src/stores/sidebar'
 import { useToastStore } from '../../../src/stores/toast'
 import { useSettingsStore } from '../../../src/stores/settings'
+import { useCtxMenuStore } from '../../../src/stores/ctxMenu'
+import { useConnectivityStore } from '../../../src/stores/connectivity'
 import { ICONS } from '../../../src/lib/icons'
 import { shouldSuppressClick } from '../../../src/lib/dragGuard'
 import type { useSidebarDrag } from '../composables/useSidebarDrag'
@@ -22,6 +26,18 @@ interface SidebarCtx {
   locateDir: (dirId: string) => void
   locateBookmark: (id: string) => void
   drag: ReturnType<typeof useSidebarDrag>
+  /** 新建文件夹（N 域）：targetId = 正在内联命名的目录 id */
+  folderCreate: {
+    targetId: Ref<string | null>
+    open: (dirId: string) => void
+    close: () => void
+  }
+  /** 新建书签（N 域）：与 folderCreate 同构，内联行为 标题+URL 双输入 */
+  bookmarkCreate: {
+    targetId: Ref<string | null>
+    open: (dirId: string) => void
+    close: () => void
+  }
 }
 
 const props = defineProps<{ dirId: string; depth: number }>()
@@ -29,6 +45,8 @@ const bookmarks = useBookmarksStore()
 const sidebar = useSidebarStore()
 const toast = useToastStore()
 const settings = useSettingsStore()
+const ctxMenu = useCtxMenuStore()
+const connStore = useConnectivityStore()
 const ctx = inject<SidebarCtx>('fb-sidebar-ctx')!
 const { t } = useI18n()
 
@@ -69,6 +87,11 @@ let editCancelled = false
 
 function startEdit(e: MouseEvent) {
   e.stopPropagation()
+  beginEdit()
+}
+
+/** 无参版：右键菜单「重命名」复用 */
+function beginEdit() {
   if (!dir.value || isRoot.value) return
   nameDraft.value = dir.value.title
   editCancelled = false
@@ -91,6 +114,129 @@ function cancelName() {
   editing.value = false
 }
 
+// ---- 新建子文件夹（N 域）----
+// 入口：节点 hover 的 +目录按钮（本目录）或侧边栏头部按钮（书签栏根，ctx 分发到此）。
+// 交互与画布表格一致：保存才 createDirectory，取消丢弃（不产生垃圾节点）。
+const creatingDir = computed(() => ctx.folderCreate.targetId.value === props.dirId)
+const newDirTitle = ref('')
+const newDirInputRef = ref<HTMLInputElement | null>(null)
+
+watch(creatingDir, (on) => {
+  if (!on) return
+  newDirTitle.value = ''
+  nextTick(() => {
+    newDirInputRef.value?.focus()
+    newDirInputRef.value?.scrollIntoView({ block: 'nearest' })
+  })
+})
+
+function startNewDir(e: MouseEvent) {
+  e.stopPropagation()
+  ctx.folderCreate.open(props.dirId)
+}
+
+async function commitNewDir() {
+  if (!creatingDir.value) return
+  const title = newDirTitle.value.trim() || t('common.untitled')
+  ctx.folderCreate.close()
+  // index：最后一个目录之后（F5 新语义；无目录落表尾），与画布表格新建子目录对称
+  await bookmarks.createDirectory({
+    parentId: props.dirId,
+    title,
+    index: bookmarks.dirSlotToApiIndex(props.dirId),
+  })
+}
+
+function cancelNewDir() {
+  ctx.folderCreate.close()
+}
+
+// ---- 树节点右键菜单（N 域，方案 D）----
+function onNodeContextMenu(e: MouseEvent) {
+  const d = dir.value
+  if (!d) return
+  if (editing.value) return // 改名输入框保留浏览器原生菜单
+  e.preventDefault()
+  e.stopPropagation()
+  ctxMenu.open({
+    x: e.clientX,
+    y: e.clientY,
+    header: { kind: 'dir', title: d.title || t('common.untitled'), subtitle: d.path },
+    groups: [
+      {
+        label: t('ctx.groupBrowse'),
+        items: [
+          { id: 'locate', label: t('ctx.locateCanvas'), icon: ICONS.FIT, run: () => ctx.locateDir(props.dirId) },
+          {
+            id: 'toggle',
+            label: expanded.value ? t('sidebar.collapseDir') : t('sidebar.expandDir'),
+            icon: ICONS.CHEVRON_RIGHT,
+            disabled: !hasChildren.value,
+            run: () => sidebar.toggleDir(props.dirId),
+          },
+        ],
+      },
+      {
+        label: t('ctx.groupNew'),
+        items: [
+          { id: 'newBookmark', label: t('dir.newBookmark'), icon: ICONS.BOOKMARK, run: () => ctx.bookmarkCreate.open(props.dirId) },
+          { id: 'newSubdir', label: t('dir.newSubdir'), icon: ICONS.FOLDER_PLUS, run: () => ctx.folderCreate.open(props.dirId) },
+        ],
+      },
+      {
+        label: t('ctx.groupEdit'),
+        items: [{ id: 'rename', label: t('common.rename'), icon: ICONS.EDIT, disabled: isRoot.value, run: beginEdit }],
+      },
+      {
+        label: t('ctx.groupDanger'),
+        danger: true,
+        items: [
+          { id: 'delete', label: t('common.delete'), icon: ICONS.DELETE, danger: true, disabled: isRoot.value, run: requestDelete },
+        ],
+      },
+    ],
+  })
+}
+
+// ---- 新建书签（N 域）：与新建文件夹同构；交互与画布表格一致（URL 必填） ----
+const creatingBookmark = computed(() => ctx.bookmarkCreate.targetId.value === props.dirId)
+const newBmTitle = ref('')
+const newBmUrl = ref('')
+const newBmTitleRef = ref<HTMLInputElement | null>(null)
+
+watch(creatingBookmark, (on) => {
+  if (!on) return
+  newBmTitle.value = ''
+  newBmUrl.value = ''
+  nextTick(() => {
+    newBmTitleRef.value?.focus()
+    newBmTitleRef.value?.scrollIntoView({ block: 'nearest' })
+  })
+})
+
+function startNewBookmark(e: MouseEvent) {
+  e.stopPropagation()
+  ctx.bookmarkCreate.open(props.dirId)
+}
+
+async function commitNewBookmark() {
+  if (!creatingBookmark.value) return
+  const title = newBmTitle.value.trim()
+  const url = newBmUrl.value.trim()
+  if (!url) {
+    toast.show(t('bookmark.urlEmpty'))
+    return
+  }
+  ctx.bookmarkCreate.close()
+  // index 定位到书签区末尾（B2：书签在前、子目录在后），与画布表格新建书签对称
+  const index = bookmarks.bookmarkSlotToApiIndex(props.dirId, bookmarks.childBookmarks(props.dirId).length)
+  await bookmarks.createBookmark({ parentId: props.dirId, title, url, index })
+}
+
+function cancelNewBookmark() {
+  ctx.bookmarkCreate.close()
+}
+
 // ---- 拖拽 ----
 function onLabelPointerDown(e: PointerEvent) {
   if (e.button !== 0) return
@@ -106,6 +252,11 @@ const isEmpty = computed(() => displayIds.value.length === 0)
 
 function onRequestDelete(e: MouseEvent) {
   e.stopPropagation()
+  requestDelete()
+}
+
+/** 无参版：右键菜单「删除目录」复用（空目录直删、非空弹确认） */
+function requestDelete() {
   if (isEmpty.value) {
     performDelete()
     return
@@ -134,6 +285,11 @@ let bmEditCancelled = false
 
 function startBookmarkEdit(e: MouseEvent, id: string) {
   e.stopPropagation()
+  beginBookmarkEdit(id)
+}
+
+/** 无参版：右键菜单「编辑标题 / URL」复用 */
+function beginBookmarkEdit(id: string) {
   const it = bookmarks.bookmark(id)
   if (!it) return
   bmTitleDraft.value = it.title
@@ -173,6 +329,11 @@ function onBookmarkPointerDown(e: PointerEvent, id: string) {
 /** 书签删除 */
 function onBookmarkDelete(e: MouseEvent, id: string) {
   e.stopPropagation()
+  requestBookmarkDelete(id)
+}
+
+/** 无参版：右键菜单「删除书签」复用（确认策略与按钮一致） */
+function requestBookmarkDelete(id: string) {
   const it = bookmarks.bookmark(id)
   if (!it) return
   if (settings.skipDeleteConfirm) {
@@ -204,6 +365,56 @@ function leafLabel(id: string): string {
 function leafUrl(id: string): string {
   return bookmarks.bookmark(id)?.url ?? ''
 }
+
+// ---- 书签叶右键菜单（N 域，方案 D）：与画布书签行同构 ----
+function onLeafContextMenu(e: MouseEvent, id: string) {
+  const it = bookmarks.bookmark(id)
+  if (!it) return
+  if (bookmarkEditingId.value === id) return // 编辑态保留浏览器原生菜单（输入框右键粘贴）
+  if (ctxMenu.suppressNext) return // 画布右键拖拽平移残留的吞单标志
+  e.preventDefault()
+  e.stopPropagation()
+  const status = connStore.peek(it.url).state
+  const children = ctxMenu.buildMoveTargets(it.id, it.parentId)
+  ctxMenu.open({
+    x: e.clientX,
+    y: e.clientY,
+    header: { kind: 'bookmark', title: it.title || it.url, subtitle: it.url, status },
+    groups: [
+      {
+        label: t('ctx.groupOpen'),
+        items: [
+          { id: 'open', label: t('ctx.open'), icon: ICONS.STATUS_REDIRECT, run: () => chrome.tabs.create({ url: it.url }) },
+          { id: 'openTab', label: t('ctx.openTab'), run: () => chrome.tabs.create({ url: it.url, active: false }) },
+        ],
+      },
+      {
+        label: t('ctx.groupEdit'),
+        items: [
+          { id: 'edit', label: t('bookmark.editTitle'), icon: ICONS.EDIT, run: () => beginBookmarkEdit(id) },
+          {
+            id: 'check',
+            label: t('conn.check'),
+            icon: ICONS.CHECK_ALL,
+            disabled: status === 'checking',
+            run: () => {
+              void connStore.check(it.url, status !== 'pending')
+            },
+          },
+          { id: 'move', label: t('ctx.moveTo'), icon: ICONS.STATUS_REMAP, disabled: children.length === 0, children },
+          { id: 'copy', label: t('ctx.copyLink'), icon: ICONS.CLONE, run: () => void ctxMenu.copyLink(it.url) },
+        ],
+      },
+      {
+        label: t('ctx.groupDanger'),
+        danger: true,
+        items: [
+          { id: 'delete', label: t('common.delete'), icon: ICONS.DELETE, danger: true, run: () => requestBookmarkDelete(id) },
+        ],
+      },
+    ],
+  })
+}
 </script>
 
 <template>
@@ -221,6 +432,7 @@ function leafUrl(id: string): string {
       @click="onLabelClick"
       @dblclick="startEdit"
       @pointerdown="onLabelPointerDown"
+      @contextmenu="onNodeContextMenu"
     >
       <button
         type="button"
@@ -247,6 +459,8 @@ function leafUrl(id: string): string {
       />
       <span v-else class="dir-name" :title="dir.path">{{ dir.title || $t('common.untitled') }}</span>
       <span v-if="!isRoot" class="node-actions" @pointerdown.stop @click.stop>
+        <button type="button" class="nbtn newbm-btn" :title="$t('dir.newBookmark')" :aria-label="$t('dir.newBookmark')" @click="startNewBookmark"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></button>
+        <button type="button" class="nbtn newdir-btn" :title="$t('dir.newSubdir')" :aria-label="$t('dir.newSubdir')" @click="startNewDir"><FontAwesomeIcon :icon="ICONS.FOLDER_PLUS" /></button>
         <button type="button" class="nbtn edit-btn" :title="$t('common.rename')" :aria-label="$t('common.rename')" @click="startEdit"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
         <button type="button" class="nbtn del-btn" :title="$t('common.delete')" :aria-label="$t('common.delete')" @click="onRequestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
       </span>
@@ -270,6 +484,7 @@ function leafUrl(id: string): string {
           @click="onBookmarkClick(id)"
           @dblclick="(e: MouseEvent) => startBookmarkEdit(e, id)"
           @pointerdown="(e: PointerEvent) => onBookmarkPointerDown(e, id)"
+          @contextmenu="(e: MouseEvent) => onLeafContextMenu(e, id)"
         >
           <span class="leaf-icon"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></span>
           <template v-if="bookmarkEditingId === id">
@@ -288,6 +503,32 @@ function leafUrl(id: string): string {
           </template>
         </div>
       </template>
+      <!-- 内联新建子目录行（N 域）：保存才 createDirectory，取消丢弃 -->
+      <div v-if="creatingDir" class="tree-leaf newdir-row">
+        <span class="leaf-icon"><FontAwesomeIcon :icon="ICONS.FOLDER" /></span>
+        <input
+          ref="newDirInputRef"
+          v-model="newDirTitle"
+          class="tree-edit-input"
+          :placeholder="$t('common.untitled')"
+          @pointerdown.stop
+          @click.stop
+          @keydown.enter="commitNewDir"
+          @keydown.esc="cancelNewDir"
+        />
+        <button type="button" class="nbtn ok-btn" :title="$t('common.save')" :aria-label="$t('common.save')" @pointerdown.stop @click.stop="commitNewDir"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
+        <button type="button" class="nbtn del-btn" :title="$t('common.cancel')" :aria-label="$t('common.cancel')" @pointerdown.stop @click.stop="cancelNewDir"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
+      </div>
+      <!-- 内联新建书签行（N 域）：保存才 createBookmark，取消丢弃；URL 必填 -->
+      <div v-if="creatingBookmark" class="tree-leaf newbookmark-row">
+        <span class="leaf-icon"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></span>
+        <div class="leaf-edit" @pointerdown.stop @click.stop>
+          <input ref="newBmTitleRef" v-model="newBmTitle" class="tree-edit-input" :placeholder="$t('bookmark.titlePh')" @keydown.enter="commitNewBookmark" @keydown.esc="cancelNewBookmark" />
+          <input v-model="newBmUrl" class="tree-edit-input" :placeholder="$t('bookmark.urlPh')" @keydown.enter="commitNewBookmark" @keydown.esc="cancelNewBookmark" />
+        </div>
+        <button type="button" class="nbtn ok-btn" :title="$t('common.save')" :aria-label="$t('common.save')" @pointerdown.stop @click.stop="commitNewBookmark"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
+        <button type="button" class="nbtn del-btn" :title="$t('common.cancel')" :aria-label="$t('common.cancel')" @pointerdown.stop @click.stop="cancelNewBookmark"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
+      </div>
     </div>
   </div>
 

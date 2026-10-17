@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自定义右键菜单 · 设计提案 · BookmarkCanvas</title>
+<style>
+  /* ===== 页面主题（色值取自插件 pages/canvas/styles.css 的设计 token） ===== */
+  :root,
+  [data-theme='light'] {
+    color-scheme: light;
+    --bg: #eef1f4;
+    --panel: #ffffff;
+    --panel-dim: #f8f9fa;
+    --panel-raised: #ffffff;
+    --border: #e4e7eb;
+    --border-strong: #d0d5db;
+    --text: #1f2933;
+    --text-dim: #52606d;
+    --text-faint: #9aa5b1;
+    --hover: #f0f4f8;
+    --accent: #2563eb;
+    --bad: #dc2626;
+    --ok: #16a34a;
+    --shadow: 0 10px 28px rgba(31, 41, 51, 0.16), 0 2px 8px rgba(31, 41, 51, 0.10);
+    --dot: rgba(82, 96, 109, 0.22);
+  }
+  [data-theme='dark'] {
+    color-scheme: dark;
+    --bg: #121417;
+    --panel: #1e2126;
+    --panel-dim: #242930;
+    --panel-raised: #323a45;
+    --border: #2c3138;
+    --border-strong: #525c69;
+    --text: #e6e9ec;
+    --text-dim: #aab2bd;
+    --text-faint: #6b7480;
+    --hover: #262b31;
+    --accent: #3b82f6;
+    --bad: #ef4444;
+    --ok: #22c55e;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.40);
+    --dot: rgba(154, 165, 177, 0.16);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; }
+
+  /* ===== 页头 ===== */
+  .page-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: 0.01em; }
+  .page-sub { margin: 0; color: var(--text-dim); font-size: 13px; }
+  .theme-switch {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--panel);
+  }
+  .theme-switch button {
+    border: none;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 12.5px;
+    padding: 7px 16px;
+    cursor: pointer;
+  }
+  .theme-switch button.active { background: var(--accent); color: #fff; }
+
+  .legend {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin: 14px 0 6px;
+    padding: 12px 16px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text-dim);
+    font-size: 12.5px;
+  }
+  .legend b { color: var(--text); font-weight: 600; }
+
+  /* ===== 方案卡片 ===== */
+  .proposal {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin: 22px 0;
+  }
+  .info { padding: 24px 22px; border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+  .badge {
+    align-self: flex-start;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    border-radius: 999px;
+    padding: 3px 10px;
+    margin-bottom: 10px;
+  }
+  .info h2 { margin: 0 0 4px; font-size: 18px; }
+  .tagline { margin: 0 0 14px; color: var(--text-dim); font-size: 13px; }
+  .pros { list-style: none; margin: 0 0 14px; padding: 0; font-size: 13px; }
+  .pros li { padding: 3px 0 3px 20px; position: relative; color: var(--text-dim); }
+  .pros li::before { content: ''; position: absolute; left: 2px; top: 11px; width: 8px; height: 8px; border-radius: 3px; background: var(--accent); opacity: 0.75; }
+  .pros li.con::before { background: var(--text-faint); }
+  .fit {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px dashed var(--border);
+    font-size: 12.5px;
+    color: var(--text-dim);
+  }
+  .fit b { color: var(--text); }
+
+  /* ===== 演示区（画布意象：点阵 + 假表格） ===== */
+  .stage {
+    position: relative;
+    min-height: 320px;
+    overflow: hidden;
+    background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+    background-size: 18px 18px;
+    background-position: 9px 9px;
+    cursor: context-menu;
+    user-select: none;
+  }
+  .hint {
+    position: absolute;
+    left: 18px;
+    top: 14px;
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-faint);
+    background: color-mix(in srgb, var(--panel) 80%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 10px;
+    backdrop-filter: blur(4px);
+  }
+  .fake-table {
+    position: absolute;
+    left: 26px;
+    bottom: 22px;
+    width: 190px;
+    background: color-mix(in srgb, var(--panel) 88%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0.92;
+  }
+  .ft-head {
+    display: flex; align-items: center; gap: 7px;
+    padding: 8px 10px;
+    font-size: 12.5px; font-weight: 600;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel-dim);
+  }
+  .ft-dot { width: 8px; height: 8px; border-radius: 3px; background: var(--accent); }
+  .ft-row {
+    display: flex; align-items: center; gap: 7px;
+    padding: 6px 10px; font-size: 11.5px; color: var(--text-dim);
+  }
+  .ft-fav { width: 10px; height: 10px; border-radius: 3px; background: var(--border-strong); flex: none; }
+  .ft-status { width: 7px; height: 7px; border-radius: 50%; margin-left: auto; flex: none; }
+  .ft-status.ok { background: var(--ok); }
+
+  /* 静态展示位 */
+  .menu-src { position: absolute; right: 26px; top: 50%; transform: translateY(-50%); }
+  .menu-src-tag {
+    position: absolute;
+    right: 26px;
+    top: calc(50% - 74px);
+    transform: translateY(-50%);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    color: var(--text-faint);
+    border: 1px dashed var(--border-strong);
+    border-radius: 999px;
+    padding: 2px 9px;
+  }
+  .stage.no-ghost .menu-src-tag { top: 18px; right: auto; left: 18px; transform: none; }
+
+  /* ===== 菜单公共件（模拟插件 --fs-ui 13px / 圆角三档） ===== */
+  .menu {
+    min-width: 214px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font-size: 13px;
+    color: var(--text);
+  }
+  .mi {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 10px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: inherit;
+    text-align: left;
+    line-height: 1.3;
+  }
+  .mi svg { width: 15px; height: 15px; flex: none; color: var(--text-dim); transition: color 0.1s; }
+  .mi:hover { background: var(--hover); }
+  .mi:hover svg { color: var(--text); }
+  .mi .grow { flex: 1; min-width: 0; }
+  .mi kbd {
+    margin-left: auto;
+    font-size: 10.5px;
+    color: var(--text-faint);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: inherit;
+    background: var(--panel-dim);
+  }
+  .mi.danger { color: var(--bad); }
+  .mi.danger svg { color: var(--bad); }
+  .mi.danger:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); }
+  .sep { height: 1px; background: var(--border); margin: 4px 6px; }
+  .sub-arrow { width: 11px !important; height: 11px !important; margin-left: auto; color: var(--text-faint) !important; }
+
+  /* ===== 方案 A：原生精致风 ===== */
+  .menu-a { border-radius: 8px; }
+  .menu-a .mi { padding: 6px 10px; }
+
+  /* ===== 方案 B：毛玻璃悬浮风 ===== */
+  .menu-b {
+    background: color-mix(in srgb, var(--panel) 68%, transparent);
+    backdrop-filter: blur(18px) saturate(1.5);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    border: 1px solid color-mix(in srgb, var(--border-strong) 55%, transparent);
+    border-radius: 14px;
+    padding: 6px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35), 0 2px 10px rgba(0, 0, 0, 0.22);
+  }
+  .menu-b .mi { border-radius: 9px; padding: 8px 11px; }
+  .menu-b .mi:hover {
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    box-shadow: inset 2.5px 0 0 var(--accent);
+  }
+  .menu-b .mi.danger:hover {
+    background: color-mix(in srgb, var(--bad) 14%, transparent);
+    box-shadow: inset 2.5px 0 0 var(--bad);
+  }
+  .menu-b .sep { background: color-mix(in srgb, var(--border-strong) 45%, transparent); }
+
+  /* ===== 方案 C：紧凑图标工具条 ===== */
+  .toolbar {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 5px;
+    box-shadow: var(--shadow);
+  }
+  .tb {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text-dim);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .tb svg { width: 17px; height: 17px; }
+  .tb:hover { background: var(--hover); color: var(--text); }
+  .tb.danger { color: var(--bad); }
+  .tb.danger:hover { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+  .tb-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+  .tb::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) scale(0.96);
+    background: var(--panel-raised);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 1;
+    padding: 5px 8px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease 0.05s, transform 0.12s ease 0.05s;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    z-index: 30;
+  }
+  .tb:hover::after { opacity: 1; transform: translateX(-50%) scale(1); }
+  .toolbar-note { font-size: 12px; color: var(--text-faint); margin: 10px 2px 0; }
+
+  /* ===== 方案 D：分区富信息菜单 ===== */
+  .menu-d { width: 258px; }
+  .md-head {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 11px 9px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 3px;
+  }
+  .md-fav {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    color: #fff;
+    display: grid; place-items: center;
+    font-size: 12px; font-weight: 700;
+    flex: none;
+  }
+  .md-meta { min-width: 0; flex: 1; }
+  .md-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .md-url { font-size: 11px; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .md-status {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent);
+    flex: none;
+    margin-left: 4px;
+  }
+  .md-label { font-size: 11px; color: var(--text-faint); padding: 7px 12px 3px; letter-spacing: 0.02em; }
+  .menu-d .mi { padding: 6px 12px; }
+  .menu-d .danger-zone { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
+
+  /* 右键弹出的克隆菜单 */
+  .menu-clone, .toolbar.menu-clone {
+    position: absolute;
+    z-index: 50;
+    margin: 0;
+    transform: none;
+    animation: pop 0.13s ease;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  /* ===== 范围清单 ===== */
+  .scope {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin: 22px 0;
+  }
+  .scope h2 { margin: 0 0 6px; font-size: 18px; }
+  .scope p { margin: 0 0 16px; color: var(--text-dim); font-size: 13px; }
+  .scope-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+  .scope-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: var(--panel-dim); }
+  .scope-card h3 { margin: 0 0 8px; font-size: 13.5px; display: flex; align-items: center; gap: 8px; }
+  .scope-card h3 .chip {
+    font-size: 10.5px; font-weight: 600; color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    border-radius: 999px; padding: 2px 8px;
+  }
+  .scope-card ul { list-style: none; margin: 0; padding: 0; font-size: 12.5px; color: var(--text-dim); }
+  .scope-card li { padding: 2.5px 0; }
+  .scope-card li.danger { color: var(--bad); }
+
+  /* ===== 选择建议 ===== */
+  .advice {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--panel)), var(--panel));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin: 22px 0 0;
+  }
+  .advice h2 { margin: 0 0 12px; font-size: 18px; }
+  .advice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .adv { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: var(--panel); }
+  .adv b { display: block; margin-bottom: 4px; font-size: 13.5px; }
+  .adv span { font-size: 12.5px; color: var(--text-dim); }
+  .adv .mix { color: var(--accent); font-weight: 600; }
+
+  footer { margin-top: 26px; font-size: 12px; color: var(--text-faint); text-align: center; }
+
+  @media (max-width: 860px) {
+    .proposal { grid-template-columns: 1fr; }
+    .info { border-right: none; border-bottom: 1px solid var(--border); }
+    .menu-src { right: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 内联 SVG 图标库（stroke 风格，与插件细线图标气质一致） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M7 3.5H3.5v9h9V9M9.5 3h3.5v3.5M13 3 8.2 7.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-tab" viewBox="0 0 16 16"><path d="M7 3.5H3.5v9h9V9.2M9.3 2.8h4v4M13.1 3 8.4 7.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 16 16"><path d="M3 13l.8-3L10.4 3.4a1.3 1.3 0 0 1 1.8 0l.4.4a1.3 1.3 0 0 1 0 1.8L6 12.2 3 13z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M13.2 8a5.2 5.2 0 1 1-1.6-3.7M11.8 2.6v2.6h2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-move" viewBox="0 0 16 16"><path d="M2.8 8h10.4M9.4 4.2 13.2 8l-3.8 3.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 3.5v-.3a1.2 1.2 0 0 0-1.2-1.2H3.2a1.2 1.2 0 0 0-1.2 1.2v6.1a1.2 1.2 0 0 0 1.2 1.2h.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.8 4.3h10.4M6.4 4.3V3a.8.8 0 0 1 .8-.8h1.6a.8.8 0 0 1 .8.8v1.3M4.4 4.3l.6 8.4a1 1 0 0 0 1 .9h4a1 1 0 0 0 1-.9l.6-8.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 16 16"><path d="M2 4.6a1 1 0 0 1 1-1h3l1.5 1.6H13a1 1 0 0 1 1 1v5.8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sub" viewBox="0 0 16 16"><path d="m6 3.8 4.2 4.2L6 12.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-locate" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.6v2.2M8 12.2v2.2M1.6 8h2.2M12.2 8h2.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+
+  <header class="page-head">
+    <div>
+      <h1>自定义右键菜单 · 设计提案</h1>
+      <p class="page-sub">BookmarkCanvas · 替代浏览器原生菜单 · 4 种风格可选 · 配色取自插件现有明暗双主题 token</p>
+    </div>
+    <div class="theme-switch" role="group" aria-label="主题切换">
+      <button type="button" data-set-theme="dark" class="active">夜间</button>
+      <button type="button" data-set-theme="light">日间</button>
+    </div>
+  </header>
+
+  <div class="legend">
+    <span><b>交互方式：</b>在每个方案的右侧演示区内<b>点击右键</b>即可呼出真实效果（Esc 或点击空白关闭）</span>
+    <span><b>演示对象：</b>书签行（最高频场景）</span>
+  </div>
+
+  <!-- ============ 方案 A ============ -->
+  <section class="proposal">
+    <div class="info">
+      <span class="badge">方案 A</span>
+      <h2>原生精致风</h2>
+      <p class="tagline">保持 Chrome 原生菜单的形态与操作习惯，用插件的设计 token 重绘得更精致</p>
+      <ul class="pros">
+        <li>零学习成本，与浏览器体验完全一致</li>
+        <li>实现最简单，样式可直接复用现有变量</li>
+        <li>菜单项密度高，一屏容纳全部操作</li>
+        <li class="con">辨识度低，看起来"像原生"而非"像产品"</li>
+      </ul>
+      <p class="fit"><b>适合：</b>追求稳妥、不打扰，希望右键"就该是这样"的用法</p>
+    </div>
+    <div class="stage">
+      <p class="hint">在此区域右键呼出菜单</p>
+      <div class="fake-table" aria-hidden="true">
+        <div class="ft-head"><span class="ft-dot"></span>前端资源</div>
+        <div class="ft-row"><span class="ft-fav"></span>MDN Web Docs<span class="ft-status ok"></span></div>
+        <div class="ft-row"><span class="ft-fav"></span>GitHub<span class="ft-status ok"></span></div>
+      </div>
+      <span class="menu-src-tag">静态预览</span>
+      <div class="menu-src">
+        <div class="menu menu-a">
+          <button type="button" class="mi"><svg><use href="#i-open"/></svg><span class="grow">打开</span></button>
+          <button type="button" class="mi"><svg><use href="#i-tab"/></svg><span class="grow">在新标签页打开</span></button>
+          <div class="sep"></div>
+          <button type="button" class="mi"><svg><use href="#i-edit"/></svg><span class="grow">编辑标题 / URL</span></button>
+          <button type="button" class="mi"><svg><use href="#i-check"/></svg><span class="grow">检测连通性</span></button>
+          <div class="sep"></div>
+          <button type="button" class="mi"><svg><use href="#i-move"/></svg><span class="grow">移动到目录…</span><svg class="sub-arrow"><use href="#i-sub"/></svg></button>
+          <button type="button" class="mi"><svg><use href="#i-copy"/></svg><span class="grow">复制链接</span></button>
+          <div class="sep"></div>
+          <button type="button" class="mi danger"><svg><use href="#i-trash"/></svg><span class="grow">删除书签</span><kbd>Del</kbd></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 方案 B ============ -->
+  <section class="proposal">
+    <div class="info">
+      <span class="badge">方案 B</span>
+      <h2>毛玻璃悬浮风</h2>
+      <p class="tagline">半透明毛玻璃面板 + 大圆角 + 主题色高亮条，让菜单"浮"在画布上</p>
+      <ul class="pros">
+        <li>视觉最现代，与画布场景融合度高</li>
+        <li>悬停高亮条与画布拖拽高亮（inset 边条）语言呼应</li>
+        <li>半透明可隐约透出下层表格，空间感强</li>
+        <li class="con">backdrop-filter 在低端机上略有渲染开销</li>
+        <li class="con">透明度需仔细调校，避免复杂背景上可读性下降</li>
+      </ul>
+      <p class="fit"><b>适合：</b>在意产品质感，希望右键菜单成为界面亮点</p>
+    </div>
+    <div class="stage">
+      <p class="hint">在此区域右键呼出菜单</p>
+      <div class="fake-table" aria-hidden="true">
+        <div class="ft-head"><span class="ft-dot"></span>前端资源</div>
+        <div class="ft-row"><span class="ft-fav"></span>MDN Web Docs<span class="ft-status ok"></span></div>
+        <div class="ft-row"><span class="ft-fav"></span>GitHub<span class="ft-status ok"></span></div>
+      </div>
+      <span class="menu-src-tag">静态预览</span>
+      <div class="menu-src">
+        <div class="menu menu-b">
+          <button type="button" class="mi"><svg><use href="#i-open"/></svg><span class="grow">打开</span></button>
+          <button type="button" class="mi"><svg><use href="#i-tab"/></svg><span class="grow">在新标签页打开</span></button>
+          <div class="sep"></div>
+          <button type="button" class="mi"><svg><use href="#i-edit"/></svg><span class="grow">编辑标题 / URL</span></button>
+          <button type="button" class="mi"><svg><use href="#i-check"/></svg><span class="grow">检测连通性</span></button>
+          <div class="sep"></div>
+          <button type="button" class="mi"><svg><use href="#i-move"/></svg><span class="grow">移动到目录…</span><svg class="sub-arrow"><use href="#i-sub"/></svg></button>
+          <button type="button" class="mi"><svg><use href="#i-copy"/></svg><span class="grow">复制链接</span></button>
+          <div class="sep"></div>
+          <button type="button" class="mi danger"><svg><use href="#i-trash"/></svg><span class="grow">删除书签</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 方案 C ============ -->
+  <section class="proposal">
+    <div class="info">
+      <span class="badge">方案 C</span>
+      <h2>紧凑图标工具条</h2>
+      <p class="tagline">右键不弹纵向菜单，而是一行高频操作图标（Figma / 设计工具风格），悬停出提示</p>
+      <ul class="pros">
+        <li>所有高频操作一屏平铺，单击直达、效率最高</li>
+        <li>体积小，不遮挡画布内容</li>
+        <li>低频操作（重命名、移动）可归入末尾"更多"按钮的二级菜单</li>
+        <li class="con">图标需学习记忆（tooltip 缓解）</li>
+        <li class="con">承载不了太多低频功能，扩展性弱于纵向菜单</li>
+      </ul>
+      <p class="fit"><b>适合：</b>核心场景是"高频整理书签"、追求操作路径最短</p>
+    </div>
+    <div class="stage no-ghost">
+      <p class="hint">在此区域右键呼出工具条</p>
+      <div class="fake-table" aria-hidden="true">
+        <div class="ft-head"><span class="ft-dot"></span>前端资源</div>
+        <div class="ft-row"><span class="ft-fav"></span>MDN Web Docs<span class="ft-status ok"></span></div>
+        <div class="ft-row"><span class="ft-fav"></span>GitHub<span class="ft-status ok"></span></div>
+      </div>
+      <span class="menu-src-tag">静态预览（悬停查看提示）</span>
+      <div class="menu-src">
+        <div class="toolbar">
+          <button type="button" class="tb" data-tip="打开"><svg><use href="#i-open"/></svg></button>
+          <button type="button" class="tb" data-tip="编辑标题 / URL"><svg><use href="#i-edit"/></svg></button>
+          <button type="button" class="tb" data-tip="检测连通性"><svg><use href="#i-check"/></svg></button>
+          <button type="button" class="tb" data-tip="移动到目录…"><svg><use href="#i-move"/></svg></button>
+          <button type="button" class="tb" data-tip="复制链接"><svg><use href="#i-copy"/></svg></button>
+          <span class="tb-sep"></span>
+          <button type="button" class="tb danger" data-tip="删除书签"><svg><use href="#i-trash"/></svg></button>
+        </div>
+        <p class="toolbar-note">高频 5 项平铺 + 危险项隔离；低频项可收进末尾「⋯」</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 方案 D ============ -->
+  <section class="proposal">
+    <div class="info">
+      <span class="badge">方案 D</span>
+      <h2>分区富信息菜单</h2>
+      <p class="tagline">顶部显示目标对象预览（标题 / URL / 连通状态），菜单按「打开 → 编辑 → 危险区」分区（VS Code / Raycast 风格）</p>
+      <ul class="pros">
+        <li>右键即确认"操作对象是谁"，误操作率最低</li>
+        <li>分区结构清晰，功能再多也不乱，扩展性最好</li>
+        <li>危险操作（删除）独立分区，视觉隔离防误触</li>
+        <li class="con">菜单更高，小屏 / 贴边弹出时需做翻转定位</li>
+        <li class="con">实现工作量在四案中最大</li>
+      </ul>
+      <p class="fit"><b>适合：</b>计划持续加功能（去重、导入导出、批量操作），要长远的组织框架</p>
+    </div>
+    <div class="stage">
+      <p class="hint">在此区域右键呼出菜单</p>
+      <div class="fake-table" aria-hidden="true">
+        <div class="ft-head"><span class="ft-dot"></span>前端资源</div>
+        <div class="ft-row"><span class="ft-fav"></span>MDN Web Docs<span class="ft-status ok"></span></div>
+        <div class="ft-row"><span class="ft-fav"></span>GitHub<span class="ft-status ok"></span></div>
+      </div>
+      <span class="menu-src-tag">静态预览</span>
+      <div class="menu-src">
+        <div class="menu menu-d">
+          <div class="md-head">
+            <span class="md-fav">M</span>
+            <span class="md-meta">
+              <span class="md-title">MDN Web Docs</span>
+              <span class="md-url">developer.mozilla.org</span>
+            </span>
+            <span class="md-status" title="可达"></span>
+          </div>
+          <div class="md-label">打开</div>
+          <button type="button" class="mi"><svg><use href="#i-open"/></svg><span class="grow">打开</span></button>
+          <button type="button" class="mi"><svg><use href="#i-tab"/></svg><span class="grow">在新标签页打开</span></button>
+          <div class="md-label">编辑与整理</div>
+          <button type="button" class="mi"><svg><use href="#i-edit"/></svg><span class="grow">编辑标题 / URL</span></button>
+          <button type="button" class="mi"><svg><use href="#i-check"/></svg><span class="grow">检测连通性</span></button>
+          <button type="button" class="mi"><svg><use href="#i-move"/></svg><span class="grow">移动到目录…</span><svg class="sub-arrow"><use href="#i-sub"/></svg></button>
+          <button type="button" class="mi"><svg><use href="#i-copy"/></svg><span class="grow">复制链接</span></button>
+          <div class="danger-zone">
+            <button type="button" class="mi danger"><svg><use href="#i-trash"/></svg><span class="grow">删除书签</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 功能范围 ============ -->
+  <section class="scope">
+    <h2>功能范围（四类右键对象）</h2>
+    <p>无论选哪种风格，菜单内容都按右键对象区分。以下为建议的初始功能项（均对应插件已有能力，无需新增后端逻辑）：</p>
+    <div class="scope-grid">
+      <div class="scope-card">
+        <h3>书签行 <span class="chip">最高频</span></h3>
+        <ul>
+          <li>打开 / 在新标签页打开</li>
+          <li>编辑标题 / URL</li>
+          <li>检测连通性</li>
+          <li>移动到目录…</li>
+          <li>复制链接</li>
+          <li class="danger">删除书签（进回收站）</li>
+        </ul>
+      </div>
+      <div class="scope-card">
+        <h3>目录表格 / 表头</h3>
+        <ul>
+          <li>新建书签</li>
+          <li>新建子目录</li>
+          <li>重命名</li>
+          <li>批量检测连通性</li>
+          <li>定位 / 适应内容</li>
+          <li class="danger">删除目录（进回收站）</li>
+        </ul>
+      </div>
+      <div class="scope-card">
+        <h3>画布空白处</h3>
+        <ul>
+          <li>新建书签（落到最近目录）</li>
+          <li>重新布局 / 随机打乱</li>
+          <li>适应内容 / 复位视图</li>
+          <li>粘贴</li>
+        </ul>
+      </div>
+      <div class="scope-card">
+        <h3>侧边栏树节点</h3>
+        <ul>
+          <li>定位到画布</li>
+          <li>展开 / 折叠</li>
+          <li>新建书签 / 新建子目录</li>
+          <li>重命名</li>
+          <li class="danger">删除目录（进回收站）</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 选择建议 ============ -->
+  <section class="advice">
+    <h2>怎么选</h2>
+    <div class="advice-grid">
+      <div class="adv"><b>求稳省事</b><span>选 <span class="mix">A 原生精致风</span>——工作量最小、习惯零迁移，先把"自定义"这件事立起来。</span></div>
+      <div class="adv"><b>要产品质感</b><span>选 <span class="mix">B 毛玻璃悬浮风</span>——和画布场景最搭，视觉回报最高。</span></div>
+      <div class="adv"><b>高频整理、操作要快</b><span>选 <span class="mix">C 图标工具条</span>——单击直达，还能顺带做成行悬停快捷条复用。</span></div>
+      <div class="adv"><b>看重长期扩展</b><span>选 <span class="mix">D 分区富信息菜单</span>——功能会越加越多，一开始就立好信息架构。</span></div>
+      <div class="adv"><b>混合方案（推荐）</b><span><span class="mix">A/B/D 三选一做右键菜单</span> + 把 <span class="mix">C</span> 用作书签行悬停快捷条：右键兜底全功能，悬停条覆盖高频项，两者不冲突。</span></div>
+    </div>
+  </section>
+
+  <footer>B 建议实机验证 backdrop-filter 性能 · 删除类操作统一走回收站 · 快捷键提示（Del 等）可后续按需增删</footer>
+</div>
+
+<script>
+  // 主题切换
+  var themeBtns = document.querySelectorAll('[data-set-theme]');
+  themeBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.documentElement.dataset.theme = btn.dataset.setTheme;
+      themeBtns.forEach(function (b) { b.classList.toggle('active', b === btn); });
+    });
+  });
+
+  // 右键呼出：克隆对应方案的静态菜单到指针位置
+  function closeAllClones() {
+    document.querySelectorAll('.menu-clone').forEach(function (n) { n.remove(); });
+  }
+
+  document.querySelectorAll('.stage').forEach(function (stage) {
+    stage.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      closeAllClones();
+      var src = stage.querySelector('.menu-src > *');
+      if (!src) return;
+      var clone = src.cloneNode(true);
+      clone.classList.add('menu-clone');
+      stage.appendChild(clone);
+      var r = stage.getBoundingClientRect();
+      var x = e.clientX - r.left;
+      var y = e.clientY - r.top;
+      var w = clone.offsetWidth;
+      var h = clone.offsetHeight;
+      x = Math.max(8, Math.min(x, r.width - w - 8));
+      y = Math.max(8, Math.min(y, r.height - h - 8));
+      clone.style.left = x + 'px';
+      clone.style.top = y + 'px';
+    });
+  });
+
+  // 点击空白 / Esc 关闭；点击菜单项视为"选择"，闪一下并关闭
+  document.addEventListener('pointerdown', function (e) {
+    if (e.button === 2) return; // 右键交给 contextmenu 处理
+    if (!e.target.closest('.menu-clone')) closeAllClones();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeAllClones();
+  });
+  document.addEventListener('click', function (e) {
+    var item = e.target.closest('.menu-clone .mi, .menu-clone .tb');
+    if (item) closeAllClones();
+  });
+</script>
+</body>
+</html>
