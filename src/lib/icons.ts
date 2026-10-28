@@ -23,6 +23,7 @@ import {
   faCircleXmark,
   faClone,
   faCode,
+  faDice,
   faExpand,
   faEye,
   faEyeSlash,
@@ -30,6 +31,7 @@ import {
   faFileImport,
   faFolder,
   faFolderPlus,
+  faGear,
   faGlobe,
   faGrip,
   faHouse,
@@ -60,6 +62,7 @@ export const ICONS = {
   FIT: faExpand,
   RELAYOUT: faTableCellsLarge,
   SHUFFLE: faShuffle,
+  DICE: faDice, // 随机网址：抽取 / 入口
   CONFIRM_ON: faBell, // 删除确认：开（需确认）
   CONFIRM_OFF: faBellSlash, // 删除确认：关（直接删）
   THEME_LIGHT: faSun,
@@ -98,6 +101,7 @@ export const ICONS = {
   EXPORT: faFileExport, // 导出书签（L 域）
   KEEP: faThumbTack, // 去重：保留此项
   PALETTE: faPalette, // 图标主题切换
+  SETTINGS: faGear, // 设置入口（P0-4：承接删除前确认等开关）
   FOCUS_ON: faEyeSlash, // 专注模式：收起全部悬浮 UI
   FOCUS_OFF: faEye, // 专注模式：恢复悬浮 UI
 } as const

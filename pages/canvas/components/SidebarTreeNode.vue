@@ -430,6 +430,8 @@ function onLeafContextMenu(e: MouseEvent, id: string) {
       :data-dir-drop="dirId"
       tabindex="0"
       @click="onLabelClick"
+      @keydown.enter.self="onLabelClick"
+      @keydown.space.self.prevent="onLabelClick"
       @dblclick="startEdit"
       @pointerdown="onLabelPointerDown"
       @contextmenu="onNodeContextMenu"

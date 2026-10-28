@@ -14,7 +14,9 @@ import { usePinsStore } from '../../../src/stores/pins'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { isDomainRemap, isRedirected, type ConnStatus } from '../../../src/lib/connectivity'
 import { shouldSuppressClick } from '../../../src/lib/dragGuard'
+import { hostOf } from '../../../src/lib/url'
 import { ICONS } from '../../../src/lib/icons'
+import SiteAvatar from './SiteAvatar.vue'
 
 const props = defineProps<{
   bookmarkId: string
@@ -83,6 +85,8 @@ function cancelEdit() {
 }
 
 const item = computed(() => bookmarks.bookmark(props.bookmarkId))
+/** 行内只显示站点：完整 URL 交给悬停卡，避免 33 行叠出一条灰噪带 */
+const urlHost = computed(() => hostOf(item.value?.url ?? ''))
 const conn = computed(() =>
   item.value ? connectivity.peek(item.value.url) : { state: 'pending' as ConnStatus, finalUrl: null },
 )
@@ -325,13 +329,23 @@ function onRowContextMenu(e: MouseEvent) {
 
     <!-- 普通模式 -->
     <template v-else>
+      <SiteAvatar :url="item.url" :title="item.title" />
       <div class="texts">
         <div class="title">{{ item.title || item.url }}</div>
-        <div class="url">{{ item.url }}</div>
+        <div class="url">{{ urlHost }}</div>
       </div>
+      <!-- 状态只占一个 6px 点：默认安静，异常才发声（P1-1） -->
+      <span
+        v-if="status !== 'pending' && status !== 'checking'"
+        class="status-dot"
+        :data-status="status"
+        :data-redirect="redirectInfo ? '1' : null"
+        :title="checkTitle"
+      />
       <button
         type="button"
         class="btn check"
+        :class="{ 'is-checking': status === 'checking' }"
         :data-redirect="redirectInfo ? '1' : null"
         :title="checkTitle"
         :aria-label="checkTitle"

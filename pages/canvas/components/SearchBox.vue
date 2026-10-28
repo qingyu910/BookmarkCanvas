@@ -22,17 +22,22 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const input = ref<HTMLInputElement | null>(null)
+/** 是否已有输入：静息态不显示「无匹配」「清除」，否则搜索框自带噪声 */
+const hasQuery = ref(false)
 
 defineExpose({
   focus: () => input.value?.focus(),
   /** 结束搜索时清空输入框（非受控；程序化赋值不触发 input 事件） */
   clear: () => {
     if (input.value) input.value.value = ''
+    hasQuery.value = false
   },
 })
 
 function onInput(e: Event) {
-  emit('query', (e.target as HTMLInputElement).value)
+  const value = (e.target as HTMLInputElement).value
+  hasQuery.value = value.length > 0
+  emit('query', value)
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -64,9 +69,16 @@ function onKeydown(e: KeyboardEvent) {
       @input="onInput"
       @keydown="onKeydown"
     />
-    <span v-if="total > 0" class="counter">{{ $t('search.counter', { active: active + 1, total }) }}</span>
-    <span v-else class="counter muted">{{ $t('search.noResult') }}</span>
-    <button type="button" class="btn" :title="t('search.close')" :aria-label="t('search.close')" @click="emit('cancel')">
+    <span v-if="hasQuery && total > 0" class="counter">{{ $t('search.counter', { active: active + 1, total }) }}</span>
+    <span v-else-if="hasQuery" class="counter muted">{{ $t('search.noResult') }}</span>
+    <button
+      v-if="hasQuery"
+      type="button"
+      class="btn"
+      :title="t('search.close')"
+      :aria-label="t('search.close')"
+      @click="emit('cancel')"
+    >
       <FontAwesomeIcon :icon="ICONS.CANCEL" />
     </button>
   </div>

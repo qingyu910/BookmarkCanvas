@@ -17,9 +17,11 @@ export interface PositionMap {
   [dirId: string]: TablePos
 }
 
-/** 表格尺寸常量，与 DirectoryTable 组件保持一致（B3：宽约 320px） */
+/** 表格尺寸常量，与 DirectoryTable 组件保持一致（B3：宽约 320px）。
+ *  高度 = 表头 52 + 5 行 × 40（P1-1 后的行高）；仅作未挂载表的估算兜底，
+ *  已挂载表一律用 DOM 实测高度。 */
 export const TABLE_WIDTH = 320
-export const TABLE_HEIGHT = 220
+export const TABLE_HEIGHT = 252
 export const GRID_GAP = 40
 
 export interface LayoutDirInfo {
@@ -229,19 +231,26 @@ export function randomLayout(
   return positions
 }
 
-/** 所有表格的包围盒，供「适应内容」使用（A5） */
-export function boundingBox(positions: PositionMap): { minX: number; minY: number; maxX: number; maxY: number } | null {
-  const entries = Object.values(positions)
+/**
+ * 所有表格的包围盒，供「适应内容」使用（A5）。
+ * heights 传 DOM 实测表高：缺省用 TABLE_HEIGHT 估算会把高表截掉，
+ * 导致 fit 后底部仍超出视口（P0-2）。
+ */
+export function boundingBox(
+  positions: PositionMap,
+  heights: Record<string, number> = {},
+): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  const entries = Object.entries(positions)
   if (!entries.length) return null
   let minX = Infinity
   let minY = Infinity
   let maxX = -Infinity
   let maxY = -Infinity
-  for (const p of entries) {
+  for (const [id, p] of entries) {
     minX = Math.min(minX, p.x)
     minY = Math.min(minY, p.y)
     maxX = Math.max(maxX, p.x + TABLE_WIDTH)
-    maxY = Math.max(maxY, p.y + TABLE_HEIGHT)
+    maxY = Math.max(maxY, p.y + (heights[id] ?? TABLE_HEIGHT))
   }
   return { minX, minY, maxX, maxY }
 }

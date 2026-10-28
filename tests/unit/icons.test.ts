@@ -9,8 +9,10 @@ const EXPECTED_KEYS = [
   'FIT',
   'RELAYOUT',
   'SHUFFLE',
+  'DICE',
   'CONFIRM_ON',
   'CONFIRM_OFF',
+  'SETTINGS',
   'THEME_LIGHT',
   'THEME_DARK',
   'CHECK_ALL',
@@ -52,7 +54,7 @@ const EXPECTED_KEYS = [
 ] as const
 
 describe('ICONS 常量表', () => {
-  it('包含全部 46 个槽位，无多余键', () => {
+  it('槽位与预期清单完全一致（无缺失、无多余）', () => {
     expect(Object.keys(ICONS).sort()).toEqual([...EXPECTED_KEYS].sort())
   })
 

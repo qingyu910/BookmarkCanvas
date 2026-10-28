@@ -52,9 +52,15 @@ export const useThemeStore = defineStore('theme', {
     },
 
     toggle() {
-      // 用户手动切换后不再跟随系统
+      this.setTheme(this.theme === 'dark' ? 'light' : 'dark')
+    },
+
+    /** 显式指定主题（设置面板的分段控件）；手动选择后不再跟随系统 */
+    setTheme(next: Theme) {
+      if (next !== 'light' && next !== 'dark') return
       detachSystemListener()
-      this.theme = this.theme === 'dark' ? 'light' : 'dark'
+      if (this.theme === next) return
+      this.theme = next
       this.apply()
       void writeJson(chromeStorage, StorageKeys.THEME_KEY, this.theme)
     },

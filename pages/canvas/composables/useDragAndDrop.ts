@@ -16,6 +16,7 @@ import { useBookmarksStore } from '../../../src/stores/bookmarks'
 import { usePositionsStore } from '../../../src/stores/positions'
 import type { Point } from '../../../src/lib/layout'
 import { markDragEnd } from '../../../src/lib/dragGuard'
+import { hostOf } from '../../../src/lib/url'
 import type { SidebarDrag, SidebarDragSource } from './useSidebarDrag'
 
 export interface DropTarget {
@@ -120,7 +121,7 @@ export function useDragAndDrop(opts: {
           x: e.clientX,
           y: e.clientY,
           text: item?.title ?? '',
-          url: item?.url ?? '',
+          url: hostOf(item?.url ?? ''),
         }
       } else if (press.state.kind === 'dir' && sidebarDrag) {
         // 目录拖拽同样计入侧边栏拖拽态，使其在命中树时显示落点反馈

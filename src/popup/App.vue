@@ -1,11 +1,15 @@
 <script setup lang="ts">
 /**
- * Popup 快速取用面板（A1 -> A3 重构）。
- * 搜索直达（复用 lib/search.ts，DFS 先序）+ 固定书签区 + 最近添加 + 快捷入口 + 状态摘要。
- * 键盘流：↑↓ 循环选择；Enter 新标签 / Shift+Enter 新窗口 / Ctrl(Cmd)+Enter 后台标签；Esc 清空。
- * 行尾悬停操作：复制 URL / 复制 Markdown 链接 / 固定切换（pins store 持久化，与画布右键菜单共用）。
+ * Popup 快速取用面板（随机 / 最近添加双 tab）。
+ *
+ * - 默认「随机」：从全部书签中抽取 20 条（sampleN），「换一批」重新抽；
+ *   「随机跳转」从当前这 20 条里再随机打开一条。行点击可直接打开。
+ * - 「最近添加」：保留旧面板内容（固定书签 + 最近添加），行尾固定 / 复制 URL / 复制 Markdown。
+ * - 搜索：输入即进入搜索结果视图（隐藏 tabs / 随机工具条），清空后回到当前 tab。
+ * - 键盘：↑↓ 循环当前可见行；Enter 新标签 / Shift+Enter 新窗口 / Ctrl(Cmd)+Enter 后台标签；Esc 清空。
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useBookmarksStore } from '../stores/bookmarks'
 import { usePinsStore } from '../stores/pins'
@@ -14,16 +18,21 @@ import { useLocaleStore } from '../stores/locale'
 import { useTrashStore } from '../stores/trash'
 import { searchBookmarks } from '../lib/search'
 import { findDuplicates } from '../lib/dedupe'
+import { sampleN } from '../lib/sampling'
 import { ICONS } from '../lib/icons'
 import type { BookmarkNode } from '../lib/tree'
 
 type BookmarkItem = BookmarkNode & { url: string; parentId: string }
-type Section = 'pinned' | 'recent' | 'result'
+type Section = 'pinned' | 'recent' | 'result' | 'random'
+type Tab = 'random' | 'recent'
 interface Row {
   node: BookmarkItem
   pinned: boolean
   section: Section
 }
+
+/** 随机 tab 每批抽取条数 */
+const RANDOM_COUNT = 20
 
 const bookmarks = useBookmarksStore()
 const pins = usePinsStore()
@@ -33,27 +42,42 @@ const trash = useTrashStore()
 const { t } = useI18n()
 
 const query = ref('')
-const sel = ref(0)
+const sel = ref(-1)
+const tab = ref<Tab>('random')
+const randomIds = ref<string[]>([])
 const inputEl = ref<HTMLInputElement | null>(null)
+const listEl = ref<HTMLElement | null>(null)
 let detachPins: (() => void) | null = null
 let copiedTimer: ReturnType<typeof setTimeout> | null = null
 
 const loading = computed(() => !bookmarks.loaded)
 const unavailable = computed(() => bookmarks.apiUnavailable)
 
-/** 全部可打开书签（url != null） */
-function bookmarksOf(): BookmarkItem[] {
+/** 全部可打开书签（url != null），随机与最近列表的共同数据源 */
+const allBookmarks = computed<BookmarkItem[]>(() => {
   const out: BookmarkItem[] = []
   for (const node of Object.values(bookmarks.tree.nodes)) {
     if (node.url != null && node.parentId != null) out.push(node as BookmarkItem)
   }
   return out
-}
+})
+
+/** 本批随机结果（按抽样顺序；书签被删后自动过滤） */
+const randomRows = computed<Row[]>(() => {
+  const pinnedSet = new Set(pins.ids)
+  const out: Row[] = []
+  for (const id of randomIds.value) {
+    const node = bookmarks.bookmark(id)
+    if (!node || node.url == null || node.parentId == null) continue
+    out.push({ node: node as BookmarkItem, pinned: pinnedSet.has(node.id), section: 'random' })
+  }
+  return out
+})
 
 /** 最近添加：dateAdded 最新的 3 条（排除已固定，避免与固定区重复） */
 const recentList = computed<BookmarkItem[]>(() => {
   const pinnedSet = new Set(pins.ids)
-  return bookmarksOf()
+  return allBookmarks.value
     .filter((n) => !pinnedSet.has(n.id))
     .sort((a, b) => b.dateAdded - a.dateAdded)
     .slice(0, 3)
@@ -81,26 +105,77 @@ const rows = computed<Row[]>(() => {
       section: 'result' as const,
     }))
   }
+  if (tab.value === 'random') return randomRows.value
   return [
     ...pins.pinned.map((node) => ({ node, pinned: true, section: 'pinned' as const })),
     ...recentList.value.map((node) => ({ node, pinned: false, section: 'recent' as const })),
   ]
 })
 
+const randomHint = computed(() => {
+  if (!bookmarks.loaded || bookmarks.apiUnavailable) return ''
+  const total = allBookmarks.value.length
+  if (!total) return ''
+  if (total <= RANDOM_COUNT) return t('popup.randomAll', { total })
+  return t('popup.randomHint', { total, count: randomRows.value.length })
+})
+
+const randomDisabled = computed(
+  () => !bookmarks.loaded || bookmarks.apiUnavailable || randomRows.value.length === 0,
+)
+
 // 固定/取消固定会让行数变化（recent 排除已固定），clamp 选中项
 watch(
   () => rows.value.length,
   (len) => {
-    if (sel.value >= len) sel.value = Math.max(0, len - 1)
+    if (!len) {
+      sel.value = -1
+      return
+    }
+    if (sel.value >= len) sel.value = len - 1
   },
 )
 
-/** 去重可清理数（重复组内除保留项外均可删），快捷入口角标 */
-const dupCount = computed(() =>
-  bookmarks.loaded && !bookmarks.apiUnavailable
-    ? findDuplicates(bookmarks.tree).reduce((n, g) => n + g.members.length - 1, 0)
-    : 0,
-)
+// 搜索输入即回到结果首行；清空后随机 tab 不预选任何行（避免误以为它是本次随机结果）
+watch(query, () => {
+  sel.value = showResults.value ? 0 : tab.value === 'random' ? -1 : 0
+  listEl.value?.scrollTo({ top: 0 })
+})
+
+// 键盘选中行跟随滚动，20 条随机列表下也能一直看到当前项
+watch(sel, () => {
+  void nextTick(() => {
+    listEl.value?.querySelector<HTMLElement>('.row.sel')?.scrollIntoView({ block: 'nearest' })
+  })
+})
+
+// ---- 随机 ----
+
+function refreshRandom() {
+  if (!bookmarks.loaded || bookmarks.apiUnavailable) {
+    randomIds.value = []
+    return
+  }
+  randomIds.value = sampleN(allBookmarks.value, RANDOM_COUNT).map((node) => node.id)
+  sel.value = -1
+  listEl.value?.scrollTo({ top: 0 })
+  inputEl.value?.focus()
+}
+
+function switchTab(next: Tab) {
+  if (tab.value === next) return
+  tab.value = next
+  sel.value = next === 'random' ? -1 : 0
+  listEl.value?.scrollTo({ top: 0 })
+  if (next === 'random' && !randomIds.value.length) refreshRandom()
+  inputEl.value?.focus()
+}
+
+/** 从当前这批 20 条里随机打开一条 */
+function openRandomPick() {
+  const target = sampleN(randomRows.value, 1)[0]
+  if (target) openRow(target)
+}
 
 // ---- 行为 ----
 
@@ -146,21 +221,21 @@ function onKeydown(e: KeyboardEvent) {
   const len = rows.value.length
   if (e.key === 'ArrowDown') {
     if (len) {
-      sel.value = (sel.value + 1) % len
+      sel.value = sel.value < 0 ? 0 : (sel.value + 1) % len
       e.preventDefault()
     }
   } else if (e.key === 'ArrowUp') {
     if (len) {
-      sel.value = (sel.value - 1 + len) % len
+      sel.value = sel.value < 0 ? len - 1 : (sel.value - 1 + len) % len
       e.preventDefault()
     }
   } else if (e.key === 'Enter') {
     e.preventDefault()
-    const row = rows.value[sel.value]
+    const row = sel.value >= 0 ? rows.value[sel.value] : undefined
     if (row) openRow(row, { window: e.shiftKey, background: e.ctrlKey || e.metaKey })
   } else if (e.key === 'Escape') {
     query.value = ''
-    sel.value = 0
+    sel.value = tab.value === 'random' ? -1 : 0
   }
 }
 
@@ -191,8 +266,16 @@ function letterOf(node: BookmarkItem): string {
 function sectionLabel(section: Section): string {
   if (section === 'pinned') return t('popup.pinned')
   if (section === 'recent') return t('popup.recent')
+  if (section === 'random') return ''
   return `${t('popup.results')} · ${rows.value.length}`
 }
+
+/** 去重可清理数（重复组内除保留项外均可删），快捷入口角标 */
+const dupCount = computed(() =>
+  bookmarks.loaded && !bookmarks.apiUnavailable
+    ? findDuplicates(bookmarks.tree).reduce((n, g) => n + g.members.length - 1, 0)
+    : 0,
+)
 
 onMounted(async () => {
   void theme.init()
@@ -200,6 +283,7 @@ onMounted(async () => {
   detachPins = pins.attachStorageListener()
   await Promise.all([pins.load(), trash.load()])
   await bookmarks.load()
+  refreshRandom()
   inputEl.value?.focus()
 })
 
@@ -226,12 +310,67 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <div v-if="loading" class="empty">{{ $t('popup.loadingBookmarks') }}</div>
-    <div v-else-if="unavailable" class="empty">{{ $t('popup.apiUnavailable') }}</div>
-    <div v-else class="list">
-      <template v-if="rows.length">
+    <div v-if="!showResults" class="tabs" role="tablist">
+      <button
+        type="button"
+        class="tab"
+        :class="{ active: tab === 'random' }"
+        role="tab"
+        :aria-selected="tab === 'random'"
+        aria-controls="bookmark-list"
+        @click="switchTab('random')"
+      >
+        {{ $t('popup.tabRandom') }}
+        <span v-if="bookmarks.loaded && !unavailable" class="tab-count">{{ randomRows.length }}</span>
+      </button>
+      <button
+        type="button"
+        class="tab"
+        :class="{ active: tab === 'recent' }"
+        role="tab"
+        :aria-selected="tab === 'recent'"
+        aria-controls="bookmark-list"
+        @click="switchTab('recent')"
+      >
+        {{ $t('popup.recent') }}
+      </button>
+    </div>
+
+    <template v-if="!showResults && tab === 'random'">
+      <div class="random-bar">
+        <button
+          type="button"
+          class="random-jump"
+          :disabled="randomDisabled"
+          :title="$t('popup.randomJumpTitle', { count: randomRows.length })"
+          @click="openRandomPick"
+        >
+          <FontAwesomeIcon :icon="ICONS.DICE" />
+          {{ $t('popup.randomJump') }}
+        </button>
+        <button
+          type="button"
+          class="random-refresh"
+          :disabled="randomDisabled"
+          :title="$t('popup.refreshList')"
+          @click="refreshRandom"
+        >
+          <FontAwesomeIcon :icon="ICONS.SHUFFLE" />
+          {{ $t('popup.refreshList') }}
+        </button>
+      </div>
+      <p v-if="randomHint" class="random-hint">{{ randomHint }}</p>
+    </template>
+
+    <div id="bookmark-list" ref="listEl" class="list">
+      <div v-if="loading" class="empty">{{ $t('popup.loadingBookmarks') }}</div>
+      <div v-else-if="unavailable" class="empty">{{ $t('popup.apiUnavailable') }}</div>
+      <template v-else-if="rows.length">
         <template v-for="(row, i) in rows" :key="row.node.id">
-          <div v-if="i === 0 || rows[i - 1].section !== row.section" class="sec">
+          <div
+            v-if="row.section !== 'random' && (i === 0 || rows[i - 1].section !== row.section)"
+            class="sec"
+          >
             {{ sectionLabel(row.section) }}
           </div>
           <div class="row" :class="{ sel: i === sel }" @click="openRow(row)" @mouseenter="sel = i">
@@ -273,7 +412,9 @@ onBeforeUnmount(() => {
           </div>
         </template>
       </template>
-      <div v-else class="empty">{{ showResults ? $t('popup.noResult') : $t('popup.noData') }}</div>
+      <div v-else class="empty">
+        {{ showResults ? $t('popup.noResult') : tab === 'random' ? $t('popup.noBookmarks') : $t('popup.noData') }}
+      </div>
     </div>
 
     <div class="quick">
@@ -291,8 +432,8 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="foot">
-      <span>{{ $t('popup.bookmarkCount', { count: bookmarks.bookmarkCount }) }}</span>
-      <span>{{ $t('popup.trashStat', { count: trash.count }) }}</span>
+      <span>{{ loading || unavailable ? '—' : $t('popup.bookmarkCount', { count: bookmarks.bookmarkCount }) }}</span>
+      <span>{{ loading ? '—' : $t('popup.trashStat', { count: trash.count }) }}</span>
     </div>
   </div>
 </template>

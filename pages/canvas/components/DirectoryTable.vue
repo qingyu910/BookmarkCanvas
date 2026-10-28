@@ -75,6 +75,33 @@ function onRaise() {
   positions.raiseTable(props.dirId)
 }
 
+// ---- 表头摘要（P1-1）：N 项 · X 个失效；父路径只在嵌套层级出现 ----
+const totalItems = computed(() => childIds.value.length)
+/** 嵌套层级 = 父目录本身还是二级（父不是「书签栏」这类顶层容器）；
+ *  顶层目录的 path 只是「书签栏」，重复且无用 */
+const isNested = computed(() => {
+  const parentId = dir.value?.parentId
+  if (!parentId) return false
+  const parent = bookmarks.directory(parentId)
+  return !!parent && parent.parentId !== bookmarks.rootId
+})
+/** 父路径去掉首段容器名（收藏夹栏 / Bookmarks Bar），只留真正的层级 */
+const parentPath = computed(() => (dir.value?.path ?? '').split('/').slice(1).join('/'))
+/** 失效 = 不可达 + 疑似拦截（可达与未检测不占墨） */
+const brokenCount = computed(() => {
+  let n = 0
+  for (const id of bookmarkIds.value) {
+    const b = bookmarks.bookmark(id)
+    if (!b) continue
+    const st = connectivity.peek(b.url).state
+    if (st === 'unreachable' || st === 'uncertain') n++
+  }
+  return n
+})
+
+// ---- 表头动作：全部直接可见（新建书签 / 新建子目录 / 批量检测 / 重命名 / 删除），
+// 不再收进「⋯」二级菜单 —— 隐藏的入口等于没有入口 ----
+
 // ---- 批量连通性检测 ----
 const batchChecking = ref(false)
 
@@ -100,11 +127,6 @@ async function checkAll() {
 const editingName = ref(false)
 const nameDraft = ref('')
 let nameCancelled = false
-
-function startEditName(e: MouseEvent) {
-  e.stopPropagation()
-  beginEditName()
-}
 
 /** 无参版：右键菜单「重命名」复用 */
 function beginEditName() {
@@ -134,12 +156,10 @@ function cancelName() {
 
 // ---- 删除目录 ----
 const deleteConfirmVisible = ref(false)
-
-/** 空目录免确认直接删（用户需求）；非空弹确认 */
-function onRequestDelete(e: MouseEvent) {
-  e.stopPropagation()
-  requestDelete()
-}
+/** 确认弹窗的可访问性（P1-3）：打开时记住焦点、落到「取消」，关闭后归还 */
+const confirmCancelEl = ref<HTMLButtonElement | null>(null)
+/** 确认框关闭后焦点归还给「删除」按钮 */
+const deleteBtnEl = ref<HTMLButtonElement | null>(null)
 
 /** 无参版：右键菜单「删除目录」复用（确认策略与按钮一致） */
 function requestDelete() {
@@ -148,6 +168,13 @@ function requestDelete() {
     return
   }
   deleteConfirmVisible.value = true
+  void nextTick(() => confirmCancelEl.value?.focus())
+}
+
+async function closeDeleteConfirm() {
+  deleteConfirmVisible.value = false
+  await nextTick()
+  deleteBtnEl.value?.focus()
 }
 
 /** store action：乐观删除 + 失败恢复子树 + toast；positions 由 App 的 watcher 清理 */
@@ -196,11 +223,6 @@ async function commitNewBookmark() {
 
 function cancelNewBookmark() {
   creatingBookmark.value = false
-}
-
-function startNewDir(e: PointerEvent) {
-  e.stopPropagation()
-  beginNewDir()
 }
 
 /** 无参版：右键菜单「新建子目录」复用 */
@@ -286,27 +308,41 @@ function onTableContextMenu(e: MouseEvent) {
     <!-- 表头 = 目录名 + 父路径，兼作整表拖拽手柄（B3/C1）；右侧为目录操作按钮 -->
     <div class="fb-table-header" @pointerdown="(e) => emit('headerPointerdown', e)">
       <div class="header-main">
-        <input
-          v-if="editingName"
-          v-model="nameDraft"
-          class="edit-input title"
-          @pointerdown.stop
-          @keydown.enter="saveName"
-          @keydown.esc="cancelName"
-          @blur="saveName"
-        />
-        <span v-else class="title" :title="dir?.title">{{ dir?.title || $t('common.untitled') }}</span>
+        <span class="title-wrap">
+          <input
+            v-if="editingName"
+            v-model="nameDraft"
+            class="edit-input title"
+            @pointerdown.stop
+            @keydown.enter="saveName"
+            @keydown.esc="cancelName"
+            @blur="saveName"
+          />
+          <span v-else class="title" :title="dir?.title">{{ dir?.title || $t('common.untitled') }}</span>
+          <!-- 计数：标题的右上角标（紧跟标题文本，随标题截断让位，不占独立列） -->
+          <span class="header-count" :title="$t('dir.countItems', { count: totalItems })">{{ totalItems }}</span>
+        </span>
         <span class="header-actions" @pointerdown.stop>
-          <button type="button" :title="$t('dir.newBookmark')" :aria-label="$t('dir.newBookmark')" class="hbtn" @pointerdown.stop="startNewBookmark"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></button>
-          <button type="button" :title="$t('dir.newSubdir')" :aria-label="$t('dir.newSubdir')" class="hbtn" @pointerdown.stop="startNewDir"><FontAwesomeIcon :icon="ICONS.FOLDER" /></button>
-          <button type="button" :title="batchChecking ? $t('conn.batchChecking') : $t('conn.batchCheck')" :aria-label="batchChecking ? $t('conn.batchChecking') : $t('conn.batchCheck')" class="hbtn" @click="checkAll">
+          <button type="button" :title="$t('dir.newBookmark')" :aria-label="$t('dir.newBookmark')" class="hbtn accent" @pointerdown.stop="startNewBookmark"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></button>
+          <button type="button" :title="$t('dir.newSubdir')" :aria-label="$t('dir.newSubdir')" class="hbtn" @pointerdown.stop="beginNewDir"><FontAwesomeIcon :icon="ICONS.FOLDER_PLUS" /></button>
+          <button
+            type="button"
+            :title="batchChecking ? $t('conn.batchChecking') : $t('conn.batchCheck')"
+            :aria-label="batchChecking ? $t('conn.batchChecking') : $t('conn.batchCheck')"
+            class="hbtn"
+            @click="checkAll"
+          >
             <span :class="{ spin: batchChecking }"><FontAwesomeIcon :icon="batchChecking ? ICONS.STATUS_CHECKING : ICONS.CHECK_ALL" /></span>
           </button>
-          <button v-if="!isRoot" type="button" :title="$t('common.rename')" :aria-label="$t('common.rename')" class="hbtn" @click="startEditName"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
-          <button v-if="!isRoot" type="button" :title="$t('common.delete')" :aria-label="$t('common.delete')" class="hbtn" @click="onRequestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
+          <button v-if="!isRoot" type="button" :title="$t('common.rename')" :aria-label="$t('common.rename')" class="hbtn" @click="beginEditName"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
+          <button ref="deleteBtnEl" v-if="!isRoot" type="button" :title="$t('common.delete')" :aria-label="$t('common.delete')" class="hbtn" @click="requestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
         </span>
       </div>
-      <span class="path" :title="dir?.path">{{ dir?.path || '—' }}</span>
+      <div class="header-meta">
+        <span v-if="brokenCount" class="bad">{{ $t('dir.brokenItems', { count: brokenCount }) }}</span>
+        <span v-if="brokenCount && isNested && parentPath" class="meta-sep">·</span>
+        <span v-if="isNested && parentPath" class="path" :title="parentPath">{{ parentPath }}</span>
+      </div>
     </div>
 
     <div class="fb-table-body" :data-dir-id="dirId">
@@ -353,15 +389,21 @@ function onTableContextMenu(e: MouseEvent) {
       :style="{ top: `${dropLine.lineY - props.y}px`, left: `${dropLine.lineX - props.x}px` }"
     />
 
-    <!-- 删除非空目录的确认弹窗 -->
+    <!-- 删除非空目录的确认弹窗（P1-3：role/aria-modal + Esc + 焦点回归） -->
     <Teleport to="body">
-      <div v-if="deleteConfirmVisible" class="modal-mask" @click="deleteConfirmVisible = false">
-        <div class="modal" @click.stop>
+      <div v-if="deleteConfirmVisible" class="modal-mask" @click="closeDeleteConfirm" @keydown.esc="closeDeleteConfirm">
+        <div
+          class="modal"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="$t('dir.deleteConfirm', { name: dir?.title, count: childIds.length })"
+          @click.stop
+        >
           <p class="modal-text">
             {{ $t('dir.deleteConfirm', { name: dir?.title, count: childIds.length }) }}
           </p>
           <div class="modal-actions">
-            <button type="button" class="modal-btn" @click="deleteConfirmVisible = false">{{ $t('common.cancel') }}</button>
+            <button ref="confirmCancelEl" type="button" class="modal-btn" @click="closeDeleteConfirm">{{ $t('common.cancel') }}</button>
             <button type="button" class="modal-btn danger" @click="performDelete">{{ $t('common.delete') }}</button>
           </div>
         </div>

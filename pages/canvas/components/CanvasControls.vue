@@ -1,15 +1,15 @@
 <script setup lang="ts">
 /**
- * 右上角控件（A5）：删除确认开关 / 清除空目录 / 回收站。
+ * 右上角控件（A5）：回收站 / 清除空目录 / 去重 / 导入导出 / 设置。
  * K/L 域扩展：去重入口、导入（隐藏 file input）、导出（下拉菜单）。
  * 视图布局类拆至 ViewControls（右下角）；主题切换与语言切换移至侧边栏底部。
+ * P0-4：删除确认从工具条移出（铃铛 ≠ 确认），改由设置面板承接。
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ICONS } from '../../../src/lib/icons'
 
-defineProps<{ skipDeleteConfirm: boolean; trashCount: number }>()
+defineProps<{ trashCount: number }>()
 const emit = defineEmits<{
-  'toggle-delete-confirm': []
   'open-trash': []
   'request-cleanup': []
   'open-dedupe': []
@@ -63,36 +63,17 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="controls">
-    <!-- 回收站入口：操作栏最左侧，紧邻删除确认（两者语义相关） -->
-    <button
-      type="button"
-      class="trash-entry"
-      :title="$t('trash.open')"
-      :aria-label="$t('trash.open')"
-      @click="$emit('open-trash')"
-    >
-      <FontAwesomeIcon :icon="ICONS.TRASH" />
-      <span v-if="trashCount > 0" class="trash-badge">{{ trashCount > 99 ? '99+' : trashCount }}</span>
-    </button>
-
-    <button
-      type="button"
-      :title="skipDeleteConfirm ? $t('controls.deleteConfirmOn') : $t('controls.deleteConfirmOff')"
-      :aria-label="skipDeleteConfirm ? $t('controls.deleteConfirmOn') : $t('controls.deleteConfirmOff')"
-      @click="$emit('toggle-delete-confirm')"
-    >
-      <FontAwesomeIcon :icon="skipDeleteConfirm ? ICONS.CONFIRM_OFF : ICONS.CONFIRM_ON" />
-    </button>
-
-    <!-- 清除空目录（J 域） -->
+    <!-- 整理组：清除空目录 / 去重 -->
     <button type="button" :title="$t('cleanup.button')" :aria-label="$t('cleanup.button')" @click="$emit('request-cleanup')">
       <FontAwesomeIcon :icon="ICONS.BROOM" />
     </button>
-
-    <!-- 去重入口（K 域） -->
     <button type="button" :title="$t('dedupe.open')" :aria-label="$t('dedupe.open')" @click="$emit('open-dedupe')">
       <FontAwesomeIcon :icon="ICONS.CLONE" />
     </button>
+
+    <span class="group-sep" aria-hidden="true"></span>
+
+    <!-- 数据组：导入 / 导出 -->
 
     <!-- 导入（L 域）：隐藏 file input，accept 限 HTML/JSON -->
     <button type="button" :title="$t('io.importBtn')" :aria-label="$t('io.importBtn')" @click="pickImport">
@@ -128,5 +109,19 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
+
+    <span class="group-sep" aria-hidden="true"></span>
+
+    <!-- 回收站：独立成组并带计数 -->
+    <button
+      type="button"
+      class="trash-entry"
+      :title="$t('trash.open')"
+      :aria-label="$t('trash.open')"
+      @click="$emit('open-trash')"
+    >
+      <FontAwesomeIcon :icon="ICONS.TRASH" />
+      <span v-if="trashCount > 0" class="trash-badge">{{ trashCount > 99 ? '99+' : trashCount }}</span>
+    </button>
   </div>
 </template>

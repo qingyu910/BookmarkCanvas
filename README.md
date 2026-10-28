@@ -48,10 +48,11 @@
 - 存储读写失败自动降级内存态，不阻塞使用
 
 **Popup 快速取用面板**
+- 随机 / 最近添加双 tab：默认随机，从全部书签中抽取 20 条，可「换一批」；「随机跳转」从当前 20 条里随机打开一条
 - 搜索直达：打开即聚焦，标题/URL 实时匹配（复用画布搜索逻辑），↑↓ 循环选择，Enter 新标签 / Shift+Enter 新窗口 / Ctrl+Enter 后台标签，Esc 清空
 - 固定书签区：popup 行尾或画布行右键「固定 / 取消固定」，固定顺序即展示顺序，popup 与画布实时同步（storage 对账）
 - 最近添加：dateAdded 最新的 3 条（排除已固定）
-- 行尾悬停操作：复制 URL / 复制 Markdown 链接
+- 行尾悬停操作：固定 / 复制 URL / 复制 Markdown 链接
 - 快捷入口：打开画布 / 回收站 / 去重（带待处理数角标，直达对应视图）
 - 全局快捷键 Ctrl+Shift+B（macOS ⌘⇧B）直达画布（可在 chrome://extensions/shortcuts 改绑）
 
@@ -60,7 +61,7 @@
 ```
 manifest.json                 MV3 清单：popup 入口 / background SW（快捷键）/ commands / 权限（bookmarks、storage）
 src/
-  popup/                      扩展弹窗：搜索直达 + 固定/最近 + 快捷入口 + 状态摘要
+  popup/                      扩展弹窗：随机 / 最近添加双 tab + 搜索直达 + 快捷入口 + 状态摘要
   background.ts               最小 background service worker：onCommand 打开画布
   lib/                        纯逻辑层（外部依赖一律参数注入，可独立单测）
     tree.ts                   全树扁平化（nodes / childIds 双表结构）
@@ -72,6 +73,7 @@ src/
     search.ts                 搜索匹配
     dedupe.ts                 URL 归一化 + 重复分组
     pins.ts                   固定书签列表（归一 / 切换 / 树对账）
+    sampling.ts               Fisher–Yates 部分洗牌（随机 tab 抽 20 条）
     io/                       Netscape HTML / JSON 导入导出解析
     dragGuard.ts              拖拽后误触点击防护
     icons.ts / iconThemes.ts  FontAwesome 图标常量与主题

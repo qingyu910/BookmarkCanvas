@@ -6,14 +6,16 @@
   color-scheme: light;
   --bg: #f3f5f7;
   --panel: #ffffff;
-  --panel-dim: #f8f9fa;
+  --panel-dim: #eef1f6;
   --panel-raised: #ffffff;
-  --border-strong: #d0d5db;
-  --text: #1f2933;
-  --text-dim: #52606d;
-  --text-faint: #9aa5b1;
-  --border: #e4e7eb;
-  --hover: #f0f4f8;
+  --border-strong: #cfd6df;
+  --text: #1a2028;
+  --text-dim: #4a5563;
+  /* 4.59:1 on --panel-dim（11px 辅助文字也过 AA；#66717f 只有 4.38） */
+  --text-faint: #626e7c;
+  --border: #e3e8ef;
+  --hover: #e6ecf3;
+  --grid-dot: rgba(15, 23, 42, 0.16);
   --accent: #2563eb;
   --shadow: rgba(31, 41, 51, 0.15);
   --shadow-strong: rgba(31, 41, 51, 0.25);
@@ -23,6 +25,8 @@
   --ghost-text: #ffffff;
   --ok: #16a34a;
   --bad: #dc2626;
+  /* 小字号用的深红：--bad 在 --panel-dim 上只有 4.27 */
+  --bad-text: #b91c1c;
   --danger: #c81e1e;
   --danger-hover: #b91c1c;
   --redirect: #f59e0b;
@@ -54,16 +58,17 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #121417;
-  --panel: #1e2126;
-  --panel-dim: #242930;
+  --bg: #0f1114;
+  --panel: #1b1f24;
+  --panel-dim: #262c35;
   --panel-raised: #323a45;
-  --border-strong: #525c69;
-  --text: #e6e9ec;
-  --text-dim: #aab2bd;
-  --text-faint: #6b7480;
-  --border: #2c3138;
-  --hover: #262b31;
+  --border-strong: #3d4550;
+  --text: #e8ebef;
+  --text-dim: #b3bcc8;
+  --text-faint: #8d97a5;
+  --border: #2b313a;
+  --hover: #2e3540;
+  --grid-dot: rgba(255, 255, 255, 0.10);
   --accent: #3b82f6;
   --shadow: rgba(0, 0, 0, 0.5);
   --shadow-strong: rgba(0, 0, 0, 0.65);
@@ -73,6 +78,7 @@
   --ghost-text: #e6e9ec;
   --ok: #22c55e;
   --bad: #ef4444;
+  --bad-text: #f87171;
   --danger: #b91c1c;
   --danger-hover: #a01717;
   --redirect: #f59e0b;
@@ -132,6 +138,17 @@ button:focus-visible,
   overflow: hidden;
   background: var(--bg);
   touch-action: none;
+}
+/* 点阵地面（P0-3）：24px 网格，随缩放补偿、随平移对齐内容原点。
+   给平移/缩放一个空间参照，避免纯色背景下「拖到哪了」失去判断。 */
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--grid-dot) 1px, transparent 1px);
+  background-size: calc(24px * var(--vs, 1)) calc(24px * var(--vs, 1));
+  background-position: var(--vx, 0px) var(--vy, 0px);
 }
 .stage.panning {
   cursor: grabbing;
@@ -203,10 +220,14 @@ button:focus-visible,
   opacity: 0.94;
 }
 .fb-table-header {
+  position: relative;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
-  padding: 8px 10px;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 5px 10px;
   border-bottom: 1px solid var(--border);
   background: var(--panel-dim);
   border-radius: var(--r-lg) var(--r-lg) 0 0;
@@ -225,39 +246,91 @@ button:focus-visible,
 .fb-table-header .header-main {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 .fb-table-header .header-main .title {
   flex: 1;
+  min-width: 0;
+}
+/* 标题 + 角标：包一层只为让计数贴在标题文本尾部（动作按钮仍被 flex 撑到最右）。
+   内层标题改回按内容宽度收缩，超长仍走 ellipsis，角标不被挤出。 */
+.fb-table-header .header-main .title-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.fb-table-header .header-main .title-wrap .title {
+  flex: 0 1 auto;
+}
+.header-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 .fb-table-header .header-actions {
   flex: none;
   display: flex;
   gap: 2px;
-  opacity: 0;
-  transition: opacity 0.1s;
 }
-/* 表头操作 hover/聚焦浮现；批量检测中（含 spinner）保持可见 */
-.fb-table-header:hover .header-actions,
-.fb-table-header:focus-within .header-actions,
-.fb-table-header:has(.spin) .header-actions {
-  opacity: 1;
+/* 计数角标：标题右上角的迷你胶囊（配色沿用 panel-raised / text-dim）
+   贴上沿 + 上移 3px，做出上角标观感（底边落在标题基线附近）；
+   不占独立列，标题从表头左内边距起排，超长时截断、角标不被挤出 */
+.fb-table-header .header-count {
+  flex: none;
+  align-self: flex-start;
+  transform: translateY(-3px);
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--panel-raised);
+  color: var(--text-dim);
+  font-size: 9px;
+  line-height: 13px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* 第二行：X 个失效 · 父路径（仅嵌套层级）；无内容时仍占位，保证各表标题基线一致 */
+.fb-table-header .header-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  min-height: 15px;
+  color: var(--text-dim);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fb-table-header .header-meta .bad {
+  color: var(--bad-text);
+}
+.fb-table-header .header-meta .path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-dim);
 }
 .fb-table-header .hbtn {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: var(--r-sm);
   background: transparent;
-  font-size: var(--fs-meta);
+  font-size: var(--fs-body);
   line-height: 1;
   color: var(--text-dim);
   cursor: pointer;
 }
 .fb-table-header .hbtn:hover {
   background: var(--hover);
+}
+/* 主操作（新建书签）用强调色，其余保持弱化 */
+.fb-table-header .hbtn.accent {
+  color: var(--accent);
 }
 .fb-table-header .edit-input.title {
   flex: 1;
@@ -271,7 +344,7 @@ button:focus-visible,
   font-weight: 600;
 }
 .fb-table-header .path {
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-size: var(--fs-meta);
   white-space: nowrap;
   overflow: hidden;
@@ -300,8 +373,10 @@ button:focus-visible,
 .fb-table .row {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 5px 8px;
   cursor: grab;
   transition: opacity 0.15s ease, background 0.1s ease, transform 0.15s ease;
 }
@@ -330,6 +405,65 @@ button:focus-visible,
   animation: fb-highlight 1.6s ease-out 1;
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+/* ---- 站点标识（P1-1）：20px 字母块，色相由 host 决定 ---- */
+.site-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: hsl(var(--h, 220) 62% 52% / 0.16);
+  box-shadow: inset 0 0 0 1px hsl(var(--h, 220) 62% 52% / 0.22);
+  color: hsl(var(--h, 220) 58% 34%);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  user-select: none;
+}
+[data-theme='dark'] .site-avatar {
+  color: hsl(var(--h, 220) 72% 74%);
+  background: hsl(var(--h, 220) 62% 60% / 0.18);
+  box-shadow: inset 0 0 0 1px hsl(var(--h, 220) 62% 60% / 0.26);
+}
+.site-avatar.folder {
+  background: var(--panel-dim);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text-dim);
+  font-size: 10px;
+}
+[data-theme='dark'] .site-avatar.folder {
+  color: var(--text-dim);
+  background: var(--panel-dim);
+}
+
+/* ---- 行尾状态点（P1-1）：6px，只有异常才占墨 ---- */
+.fb-table .row .status-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 2px;
+}
+.fb-table .row .status-dot[data-status='reachable'] {
+  background: var(--ok);
+  opacity: 0.55;
+}
+.fb-table .row .status-dot[data-status='unreachable'] {
+  background: var(--bad);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 22%, transparent);
+}
+.fb-table .row .status-dot[data-status='uncertain'] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--warn);
+}
+/* 跳转 / 域名重映射：绿色点改成琥珀色，提示「能开，但不是原地址」 */
+.fb-table .row .status-dot[data-status='reachable'][data-redirect] {
+  background: var(--redirect);
+  opacity: 1;
 }
 
 /* ---- 书签行悬浮信息卡（替代原生 title）---- */
@@ -392,21 +526,23 @@ button:focus-visible,
 }
 .fb-table .row .texts .title {
   color: var(--text);
+  line-height: 15px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .fb-table .row .texts .url {
-  color: var(--text-faint);
-  font-size: var(--fs-meta);
+  color: var(--text-dim);
+  font-size: var(--fs-body);
+  line-height: 15px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .fb-table .row .btn {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border: none;
   border-radius: var(--r-sm);
   background: transparent;
@@ -417,17 +553,21 @@ button:focus-visible,
 .fb-table .row .btn:hover {
   background: var(--border);
 }
-/* 编辑/删除按钮默认隐藏，hover 或行内聚焦时浮现（与侧边栏 node-actions 一致）；
-   连通性检测钮是状态指示，常显 */
+/* 行操作（检测/编辑/删除）默认隐藏，hover 或行内聚焦时浮现；
+   检测进行中常显，避免「点了没反应」 */
+.fb-table .row .btn.check,
 .fb-table .row .btn.edit,
 .fb-table .row .btn.del {
   opacity: 0;
   transition: opacity 0.1s;
 }
+.fb-table .row:hover .btn.check,
 .fb-table .row:hover .btn.edit,
 .fb-table .row:hover .btn.del,
+.fb-table .row:focus-within .btn.check,
 .fb-table .row:focus-within .btn.edit,
-.fb-table .row:focus-within .btn.del {
+.fb-table .row:focus-within .btn.del,
+.fb-table .row .btn.check.is-checking {
   opacity: 1;
 }
 .fb-table .row .btn.ok {
@@ -472,8 +612,10 @@ button:focus-visible,
 .fb-table .subdir {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 5px 8px;
   cursor: grab;
   transition: opacity 0.15s ease, background 0.1s ease, transform 0.15s ease;
 }
@@ -485,22 +627,32 @@ button:focus-visible,
   opacity: 0.4;
   transform: scale(0.98);
 }
+.fb-table .subdir .texts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
 .fb-table .subdir .icon {
   flex: none;
 }
 .fb-table .subdir .name {
   flex: none;
-  max-width: 120px;
+  max-width: 100%;
   color: var(--text);
+  font-size: var(--fs-body);
+  line-height: 15px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .fb-table .subdir .path {
-  flex: 1;
+  flex: none;
   min-width: 0;
-  color: var(--text-faint);
+  color: var(--text-dim);
   font-size: var(--fs-meta);
+  line-height: 15px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -523,8 +675,8 @@ button:focus-visible,
 }
 .fb-table .subdir .btn {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border: none;
   border-radius: var(--r-sm);
   background: transparent;
@@ -601,11 +753,239 @@ button:focus-visible,
 .controls button:hover {
   background: var(--hover);
 }
-.controls .scale {
+.controls .scale-btn {
+  width: auto;
   min-width: 44px;
-  text-align: center;
+  padding: 0 6px;
   font-size: var(--fs-body);
   color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.controls .scale-btn:hover {
+  color: var(--text);
+}
+/* 缩放比例选择器（P0-4 修订）：点百分比开预设菜单，而非单击即跳 100%。
+   菜单向上开（工具条贴视口底边），水平居中于比例按钮。 */
+.zoom-picker {
+  position: relative;
+  display: flex;
+}
+.zoom-menu {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  z-index: var(--z-menu);
+  min-width: 104px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  box-shadow: 0 8px 24px var(--shadow-strong);
+}
+.zoom-menu .zoom-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  padding: 6px 8px 6px 10px;
+  border: none;
+  border-radius: var(--r-md);
+  background: transparent;
+  font-size: var(--fs-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.zoom-menu .zoom-item:hover {
+  background: var(--hover);
+}
+.zoom-menu .zoom-item.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+.zoom-menu .zoom-item-check {
+  width: 10px;
+  font-size: 11px;
+  text-align: center;
+  color: var(--accent);
+}
+/* ---- 设置面板（P0-4）---- */
+.settings-root {
+  position: relative;
+  display: flex;
+}
+.settings-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: auto;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  z-index: var(--z-menu);
+  width: 264px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--panel-raised);
+  box-shadow: 0 10px 28px var(--shadow-strong);
+  color: var(--text);
+  font-size: var(--fs-body);
+}
+.settings-pop.up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+/* 折叠窄条（约 44px）：弹层必须向右开，否则被视口左缘裁掉 */
+.sidebar.collapsed .settings-pop {
+  top: auto;
+  right: auto;
+  bottom: 0;
+  left: calc(100% + 6px);
+}
+.settings-pop.left {
+  left: 0;
+  right: auto;
+}
+.settings-title {
+  margin: 0 0 10px;
+  color: var(--text-dim);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.settings-group {
+  margin-bottom: 12px;
+}
+.settings-group-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text-dim);
+  font-size: var(--fs-meta);
+}
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r-md);
+  background: var(--panel-dim);
+}
+.seg-btn {
+  flex: 1;
+  height: 26px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fs-body);
+  cursor: pointer;
+}
+.seg-btn.active {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 1px 3px var(--shadow);
+}
+.settings-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+}
+.settings-item {
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fs-body);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-item:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.settings-item.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+.settings-sep {
+  height: 1px;
+  margin: 4px 0 12px;
+  background: var(--border);
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+.settings-label {
+  display: block;
+  color: var(--text);
+  font-size: var(--fs-ui);
+}
+.settings-hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-dim);
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+}
+.settings-switch {
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--panel-dim);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.settings-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.settings-switch:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.settings-switch:checked::after {
+  transform: translateX(16px);
+  background: #fff;
+}
+
+/* 工具条分组分隔线（P1-2） */
+.controls .group-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--border);
+}
+/* 缩放组与布局组之间的分隔线 */
+.controls .vc-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--border);
 }
 
 /* ---- 专注模式（M 域）：侧边栏 + 右上簇 + 右下视图栏一键收起/恢复 ---- */
@@ -709,7 +1089,7 @@ button:focus-visible,
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 10px;
+  padding: 6px 8px;
   border-top: 1px solid var(--border);
 }
 .foot-theme-btn {
@@ -887,6 +1267,7 @@ button:focus-visible,
 
 /* 头部 */
 .sidebar-head {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -897,6 +1278,10 @@ button:focus-visible,
   flex: none;
 }
 .sidebar-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--fs-body);
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -904,15 +1289,26 @@ button:focus-visible,
   color: var(--text-faint);
 }
 .sidebar-count {
+  flex: none;
   font-size: var(--fs-meta);
   color: var(--text-faint);
   white-space: nowrap;
 }
 .sidebar-tools {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 2px;
 }
+.head-spacer {
+  flex: 1;
+  min-width: 0;
+}
+.sidebar-tool-btn.active {
+  background: var(--hover);
+  color: var(--text);
+}
+/* 头部动作按钮：与树内 nbtn 同尺寸，全部常驻可见 */
 .collapse-btn,
 .expand-btn,
 .sidebar-tool-btn {
@@ -1084,8 +1480,8 @@ button:focus-visible,
   opacity: 1;
 }
 .nbtn {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: var(--r-sm);

@@ -78,6 +78,14 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
     zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, factor)
   }
 
+  /** 直接落到指定比例（P0-4：点击百分比回到 100%），以视口中心为锚点 */
+  function setScale(next: number) {
+    const el = rootEl()
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, next / state.scale)
+  }
+
   /** 平移画布使目标内容点位于视口中心（B5 点击子目录行） */
   function centerOn(contentX: number, contentY: number, contentW: number, contentH: number) {
     const el = rootEl()
@@ -205,6 +213,7 @@ export function useCanvasTransform(rootEl: () => HTMLElement | null) {
     panning,
     zoomAt,
     zoomStep,
+    setScale,
     centerOn,
     toContent,
     persistSuspended,

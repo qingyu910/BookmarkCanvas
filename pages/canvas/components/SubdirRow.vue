@@ -22,6 +22,8 @@ const emit = defineEmits<{
 
 const bookmarks = useBookmarksStore()
 const dir = computed(() => bookmarks.directory(props.dirId))
+/** 子目录条目数（书签 + 子目录）：行内第二行给「N 项」，替代原先与表名重复的路径 */
+const itemCount = computed(() => (dir.value ? bookmarks.rawChildren(props.dirId).length : 0))
 
 /** 拖拽刚结束时浏览器会补发 click，须吞掉以免误触发导航（C4，与 BookmarkRow 一致） */
 function onClick() {
@@ -45,8 +47,10 @@ function onClick() {
     @keydown.enter="onClick"
     @keydown.space.prevent="onClick"
   >
-    <span class="icon"><FontAwesomeIcon :icon="ICONS.FOLDER" /></span>
-    <span class="name">{{ dir.title || $t('common.untitled') }}</span>
-    <span class="path">{{ dir.path }}</span>
+    <span class="site-avatar folder"><FontAwesomeIcon :icon="ICONS.FOLDER" /></span>
+    <span class="texts">
+      <span class="name">{{ dir.title || $t('common.untitled') }}</span>
+      <span class="path">{{ $t('dir.countItems', { count: itemCount }) }}</span>
+    </span>
   </div>
 </template>

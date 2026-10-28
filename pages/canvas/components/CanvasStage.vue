@@ -86,6 +86,7 @@ onMounted(() => {
   window.addEventListener('keydown', onStageKeydown)
   window.addEventListener('resize', updateRootSize)
   updateRootSize()
+  void maybeInitialFit()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('pointermove', dnd.onPointerMove)
@@ -97,6 +98,13 @@ onBeforeUnmount(() => {
 
 const containerStyle = computed(() => ({
   transform: `translate(${transform.state.tx}px, ${transform.state.ty}px) scale(${transform.state.scale})`,
+}))
+
+/** 点阵地面（P0-3）：网格随缩放反向补偿、随平移对齐到内容原点 */
+const stageStyle = computed(() => ({
+  '--vs': String(transform.state.scale),
+  '--vx': `${transform.state.tx}px`,
+  '--vy': `${transform.state.ty}px`,
 }))
 
 // ---- 视口虚拟化：只渲染可视区 + 缓冲区内的表格（103 表/982 行规模下，
@@ -153,15 +161,20 @@ const visibleRect = computed(() => {
   }
 })
 
+/** 首次 fit 期间临时关闭虚拟化：屏外表不挂载就只能按估算高度装箱（P0-2） */
+const measureAll = ref(false)
+
 const tableEntries = computed(() => {
+  const all = bookmarks.directoryIds.map((id) => ({ id, pos: positions.positions[id] }))
+  if (measureAll.value) {
+    return all.filter((t): t is { id: string; pos: TablePos } => !!t.pos)
+  }
   const r = visibleRect.value
-  return bookmarks.directoryIds
-    .map((id) => ({ id, pos: positions.positions[id] }))
-    .filter((t): t is { id: string; pos: TablePos } => {
-      if (!t.pos) return false
-      const h = tableHeightCache.get(t.id) ?? TABLE_HEIGHT
-      return t.pos.x < r.maxX && r.minX < t.pos.x + TABLE_WIDTH && t.pos.y < r.maxY && r.minY < t.pos.y + h
-    })
+  return all.filter((t): t is { id: string; pos: TablePos } => {
+    if (!t.pos) return false
+    const h = tableHeightCache.get(t.id) ?? TABLE_HEIGHT
+    return t.pos.x < r.maxX && r.minX < t.pos.x + TABLE_WIDTH && t.pos.y < r.maxY && r.minY < t.pos.y + h
+  })
 })
 
 /** B5：点击子目录行 -> 平移画布到该表（视口居中） */
@@ -179,10 +192,11 @@ function resetView() {
   transform.state.ty = viewport.ty
 }
 
-function fitContent() {
+/** 适应内容：默认现测（已挂载）+ 缓存 + 估算；首屏 fit 传入刚量好的整批高度 */
+function fitContent(heights: Record<string, number> = heightsWithCache(bookmarks.directoryIds)) {
   const el = rootEl.value
   if (!el) return
-  viewport.fitToContent(el.clientWidth, el.clientHeight)
+  viewport.fitToContent(el.clientWidth, el.clientHeight, heights)
   transform.state.scale = viewport.scale
   transform.state.tx = viewport.tx
   transform.state.ty = viewport.ty
@@ -222,6 +236,42 @@ function relayout() {
   const next = columnLayout(dirInfos, (dirId) => bookmarks.childSubdirs(dirId), el.clientWidth, el.clientHeight, heights)
   positions.replaceAll(next)
   fitContent()
+}
+
+/**
+ * 首屏 fit（P0-2）：仅在「没有持久化视口」时触发一次。
+ * 先让全部表挂载量到真实高度，再按真实高度装箱，最后适应内容——
+ * 老用户已摆好的画布不受影响（有 saved 视口即跳过）。
+ */
+let initialFitDone = false
+
+async function maybeInitialFit() {
+  if (initialFitDone) return
+  initialFitDone = true
+  if (viewport.hasSaved) return
+  if (!bookmarks.directoryIds.length || !positions.loaded) return
+  const el = rootEl.value
+  if (!el || el.clientWidth <= 0) return
+
+  // 目录多时全量挂载代价过高，退回「已挂载实测 + 缓存/估算」
+  const measureAllTables = bookmarks.directoryIds.length <= 60
+  if (measureAllTables) {
+    measureAll.value = true
+    await nextTick()
+  }
+  const heights = heightsWithCache(bookmarks.directoryIds)
+  const dirInfos = bookmarks.directoryIds.map((id) => {
+    const dir = bookmarks.directory(id)!
+    return { id: dir.id, parentId: dir.parentId }
+  })
+  positions.replaceAll(
+    columnLayout(dirInfos, (dirId) => bookmarks.childSubdirs(dirId), el.clientWidth, el.clientHeight, heights),
+  )
+  if (measureAllTables) {
+    measureAll.value = false
+    await nextTick()
+  }
+  fitContent(heights)
 }
 
 /** 随机打乱：洗牌后按列轮流分配，列内按真实表高堆叠（不叠加）；随后适应内容展示 */
@@ -463,7 +513,7 @@ function onImportText(text: string) {
     <!-- 专注模式下侧边栏复用自身折叠窄条效果（组件内处理，M 域） -->
     <Sidebar :drag="sidebarDrag" @locate="onLocateDir" @locate-bookmark="onLocateBookmark" />
 
-    <div ref="rootEl" class="stage" :class="{ panning }" @contextmenu="onStageContextMenu">
+    <div ref="rootEl" class="stage" :class="{ panning }" :style="stageStyle" @contextmenu="onStageContextMenu">
       <div class="world" :style="containerStyle">
         <DirectoryTable
           v-for="t in tableEntries"
@@ -509,9 +559,7 @@ function onImportText(text: string) {
         />
 
         <CanvasControls
-          :skip-delete-confirm="settings.skipDeleteConfirm"
           :trash-count="trash.count"
-          @toggle-delete-confirm="settings.toggleDeleteConfirm"
           @open-trash="trashOpen = true"
           @request-cleanup="requestCleanup"
           @open-dedupe="openDedupe"
@@ -541,8 +589,9 @@ function onImportText(text: string) {
       :scale="transform.state.scale"
       @zoom-in="() => transform.zoomStep(1.2)"
       @zoom-out="() => transform.zoomStep(1 / 1.2)"
-      @reset="resetView"
-      @fit="fitContent"
+      @set-scale="(value) => transform.setScale(value)"
+      @reset-scale="() => transform.setScale(1)"
+      @fit="() => fitContent()"
       @relayout="relayout"
       @shuffle="shuffle"
     />
