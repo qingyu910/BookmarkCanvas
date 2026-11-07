@@ -93,6 +93,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointerup', dnd.onPointerUp)
   window.removeEventListener('pointercancel', dnd.onPointerCancel)
   window.removeEventListener('keydown', onStageKeydown)
+  window.removeEventListener('resize', updateRootSize)
   if (highlightTimer) clearTimeout(highlightTimer)
 })
 

@@ -1,6 +1,6 @@
 /**
  * 一次性诊断脚本：模拟拖拽子目录行（文件夹行，C6），检查幽灵/落点高亮/插入线/源行淡化是否出现。
- * 用法：npx tsx tests/e2e/debug-dir-drag.ts（需先 npm run build）
+ * 用法：npx tsx tools/debug/debug-dir-drag.ts（需先 npm run build）
  */
 import { chromium } from '@playwright/test'
 import path from 'node:path'

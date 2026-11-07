@@ -1,6 +1,6 @@
 /**
  * 一次性诊断脚本：模拟拖拽，检查幽灵/落点高亮/插入线是否出现。
- * 用法：npx tsx tests/e2e/debug-drag.ts（需先 npm run build）
+ * 用法：npx tsx tools/debug/debug-drag.ts（需先 npm run build）
  */
 import { chromium } from '@playwright/test'
 import path from 'node:path'

@@ -16,6 +16,7 @@ import {
   type BookmarkTree,
 } from '../lib/tree'
 import { serializeSubtree } from '../lib/trash'
+import { isAllowedBookmarkUrl } from '../lib/url'
 import i18n from '../i18n'
 import { useToastStore } from './toast'
 import { useTrashStore } from './trash'
@@ -308,6 +309,10 @@ export const useBookmarksStore = defineStore('bookmarks', {
     async editBookmark(id: string, changes: { title: string; url: string }): Promise<boolean> {
       const node = this.tree.nodes[id]
       if (!node || node.url == null) return false
+      if (!isAllowedBookmarkUrl(changes.url)) {
+        useToastStore().show(i18n.global.t('bookmark.invalidUrl'))
+        return false
+      }
       const before = { title: node.title, url: node.url }
       if (before.title === changes.title && before.url === changes.url) return true
       node.title = changes.title
@@ -470,6 +475,11 @@ export const useBookmarksStore = defineStore('bookmarks', {
       url: string
       index?: number
     }): Promise<string | null> {
+      if (this.isUnwritableContainer(input.parentId)) return null // 根/受管容器不可新建
+      if (!isAllowedBookmarkUrl(input.url)) {
+        useToastStore().show(i18n.global.t('bookmark.invalidUrl'))
+        return null
+      }
       const tempId = `fb-tmp-${++tempSeq}`
       const index = input.index ?? (this.tree.childIds[input.parentId] ?? []).length
       this.tree.nodes[tempId] = {

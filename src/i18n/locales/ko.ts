@@ -115,7 +115,7 @@ const ko: MessageSchema = {
     editTitle: '제목/URL 편집',
     titlePh: '제목',
     urlPh: 'URL',
-    urlEmpty: 'URL은 비어 있을 수 없습니다',
+    invalidUrl: 'http/https 등 탐색 가능한 URL만 허용됩니다',
     tipAdded: '추가된 날짜',
     deleteConfirm: '북마크 "{name}"을(를) 삭제하시겠습니까?',
     skipConfirmLabel: '다음부터 확인 없이 바로 삭제',

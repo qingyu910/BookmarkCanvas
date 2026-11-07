@@ -115,7 +115,7 @@ const zhTW: MessageSchema = {
     editTitle: '編輯標題/URL',
     titlePh: '標題',
     urlPh: 'URL',
-    urlEmpty: 'URL 不能為空',
+    invalidUrl: '書籤 URL 僅支援 http/https 等可導覽位址',
     tipAdded: '收藏時間',
     deleteConfirm: '刪除書籤「{name}」？',
     skipConfirmLabel: '下次不再提醒，直接刪除',

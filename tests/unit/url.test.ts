@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hostOf } from '../../src/lib/url'
+import { hostOf, isAllowedBookmarkUrl } from '../../src/lib/url'
 
 describe('hostOf（P0-1 行内只显示域名）', () => {
   it('剥离协议与路径，返回 host', () => {
@@ -23,5 +23,26 @@ describe('hostOf（P0-1 行内只显示域名）', () => {
     expect(hostOf('not a url')).toBe('not')
     expect(hostOf('')).toBe('')
     expect(hostOf('   ')).toBe('')
+  })
+})
+
+describe('isAllowedBookmarkUrl（写入白名单）', () => {
+  it('放行常见可导航协议', () => {
+    for (const u of [
+      'https://example.com/a',
+      'http://localhost:3000',
+      'ftp://files.example.com/x',
+      'file:///C:/docs/a.html',
+      'chrome://bookmarks',
+      'about:blank',
+    ]) {
+      expect(isAllowedBookmarkUrl(u)).toBe(true)
+    }
+  })
+
+  it('拒绝脚本/数据等危险协议与非法输入', () => {
+    for (const u of ['javascript:alert(1)', 'data:text/html,<script>x</script>', '', '   ', 'not a url']) {
+      expect(isAllowedBookmarkUrl(u)).toBe(false)
+    }
   })
 })

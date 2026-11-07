@@ -115,7 +115,7 @@ const en: MessageSchema = {
     editTitle: 'Edit title/URL',
     titlePh: 'Title',
     urlPh: 'URL',
-    urlEmpty: 'URL cannot be empty',
+    invalidUrl: 'Only navigable URLs (http/https, etc.) are allowed',
     tipAdded: 'Added',
     deleteConfirm: 'Delete bookmark "{name}"?',
     skipConfirmLabel: "Don't ask again, delete directly",

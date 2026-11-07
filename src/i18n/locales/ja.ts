@@ -115,7 +115,7 @@ const ja: MessageSchema = {
     editTitle: 'タイトル/URL を編集',
     titlePh: 'タイトル',
     urlPh: 'URL',
-    urlEmpty: 'URL は必須です',
+    invalidUrl: 'http/https などの閲覧可能な URL のみ許可されます',
     tipAdded: '追加日時',
     deleteConfirm: 'ブックマーク「{name}」を削除しますか？',
     skipConfirmLabel: '次回から確認せず直接削除',

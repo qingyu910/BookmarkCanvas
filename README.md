@@ -129,9 +129,9 @@ npm run typecheck  # vue-tsc 类型检查（extension.js 编译不查类型，�
 pnpm test               # vitest 单测（一次性）
 pnpm run test:coverage  # 单测 + 覆盖率（门槛 lines 50 / functions 60）
 pnpm run lint           # ESLint（TypeScript + Vue）
-pnpm run format:check   # Prettier 格式校验
+pnpm run format         # Prettier 格式化（可选，不纳入 CI）
 pnpm run build        # e2e 前置：需要 dist/chromium/
-pnpm run e2e          # Playwright 烟囱测试（需系统安装 Chromium，headed 模式）
+pnpm run e2e          # Playwright 关键路径（首次需 npx playwright install chromium；headed）
 ```
 
 ## 打包发布

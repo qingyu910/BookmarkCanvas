@@ -12,3 +12,8 @@ overrides:
   # 仅构建链使用（webpack/ajv），同主版本安全修复，不进入运行时产物
   follow-redirects: ^1.16.2
   js-yaml: ^4.3.2
+
+# 必须使用扁平 node_modules 布局：pnpm 默认的符号链接布局会让
+# extension.js 的 vue-loader 在同一 SFC 的 script/template 查询间模块归一化失败，
+# 产物中出现自引用导出（A: () => i.A），画布页运行时栈溢出、页面空白。
+nodeLinker: hoisted

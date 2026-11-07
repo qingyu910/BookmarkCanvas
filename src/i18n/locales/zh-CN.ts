@@ -119,7 +119,7 @@ const zhCN = {
     editTitle: '编辑标题/URL',
     titlePh: '标题',
     urlPh: 'URL',
-    urlEmpty: 'URL 不能为空',
+    invalidUrl: '书签 URL 仅支持 http/https 等可导航地址',
     tipAdded: '收藏时间',
     deleteConfirm: '删除书签「{name}」？',
     skipConfirmLabel: '下次不再提醒，直接删除',
