@@ -155,7 +155,11 @@ function cancelNewDir() {
 function onNodeContextMenu(e: MouseEvent) {
   const d = dir.value
   if (!d) return
-  if (editing.value) return // 改名输入框保留浏览器原生菜单
+  if (editing.value) {
+    // 改名输入框保留浏览器原生菜单：阻止冒泡
+    e.stopPropagation()
+    return
+  }
   e.preventDefault()
   e.stopPropagation()
   ctxMenu.open({
@@ -332,6 +336,9 @@ function onBookmarkDelete(e: MouseEvent, id: string) {
   requestBookmarkDelete(id)
 }
 
+/** 待删书签确认弹窗状态（与画布书签行一致的自定义弹窗，不用 window.confirm） */
+const bookmarkDeleteTarget = ref<{ id: string; label: string } | null>(null)
+
 /** 无参版：右键菜单「删除书签」复用（确认策略与按钮一致） */
 function requestBookmarkDelete(id: string) {
   const it = bookmarks.bookmark(id)
@@ -340,10 +347,13 @@ function requestBookmarkDelete(id: string) {
     performBookmarkRemove(id)
     return
   }
-  // 复用目录删除确认弹窗的样式；此处用 window.confirm 简化单条书签
-  if (window.confirm(t('bookmark.deleteConfirm', { name: it.title || it.url }))) {
-    performBookmarkRemove(id)
-  }
+  bookmarkDeleteTarget.value = { id, label: it.title || it.url }
+}
+
+function confirmBookmarkDelete() {
+  const target = bookmarkDeleteTarget.value
+  bookmarkDeleteTarget.value = null
+  if (target) performBookmarkRemove(target.id)
 }
 
 /** store action：乐观删除 + 失败回滚 + toast */
@@ -370,7 +380,11 @@ function leafUrl(id: string): string {
 function onLeafContextMenu(e: MouseEvent, id: string) {
   const it = bookmarks.bookmark(id)
   if (!it) return
-  if (bookmarkEditingId.value === id) return // 编辑态保留浏览器原生菜单（输入框右键粘贴）
+  if (bookmarkEditingId.value === id) {
+    // 编辑态保留浏览器原生菜单：阻止冒泡到画布根
+    e.stopPropagation()
+    return
+  }
   if (ctxMenu.suppressNext) return // 画布右键拖拽平移残留的吞单标志
   e.preventDefault()
   e.stopPropagation()
@@ -423,6 +437,7 @@ function onLeafContextMenu(e: MouseEvent, id: string) {
     class="tree-dir"
     :class="{ 'drop-dir': dropDirTarget, 'drag-source': isDragSource }"
     role="treeitem"
+    :aria-level="depth + 1"
     :aria-expanded="hasChildren ? expanded : undefined"
   >
     <div
@@ -469,7 +484,7 @@ function onLeafContextMenu(e: MouseEvent, id: string) {
     </div>
 
     <!-- 子项（展开时）：原始混合顺序（B2 新语义）；拖拽落点按行 rect 半区命中 -->
-    <div v-if="expanded" class="tree-children">
+    <div v-if="expanded" class="tree-children" role="group">
       <template v-for="id in displayIds" :key="id">
         <!-- 子目录：递归 -->
         <SidebarTreeNode
@@ -533,6 +548,19 @@ function onLeafContextMenu(e: MouseEvent, id: string) {
       </div>
     </div>
   </div>
+
+  <!-- 删除书签确认弹窗（单条；与画布书签行一致的自定义弹窗） -->
+  <Teleport to="body">
+    <div v-if="bookmarkDeleteTarget" class="modal-mask" @click="bookmarkDeleteTarget = null">
+      <div class="modal" @click.stop>
+        <p class="modal-text">{{ $t('bookmark.deleteConfirm', { name: bookmarkDeleteTarget.label }) }}</p>
+        <div class="modal-actions">
+          <button type="button" class="modal-btn" @click="bookmarkDeleteTarget = null">{{ $t('common.cancel') }}</button>
+          <button type="button" class="modal-btn danger" @click="confirmBookmarkDelete">{{ $t('common.delete') }}</button>
+        </div>
+      </div>
+    </div>
+  </Teleport>
 
   <!-- 删除非空目录确认弹窗 -->
   <Teleport to="body">

@@ -6,7 +6,7 @@
  * 关闭时机：选择菜单项 / Esc / 容器外 pointerdown / 容器外 wheel / 失焦 / resize。
  * 子菜单（如「移动到目录…」）：hover 宿主项在侧边展开，右侧溢出自动翻左。
  */
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useCtxMenuStore, type CtxMenuItem } from '../../../src/stores/ctxMenu'
 import { ICONS } from '../../../src/lib/icons'
 
@@ -15,6 +15,14 @@ const store = useCtxMenuStore()
 const el = ref<HTMLElement | null>(null)
 /** clamp 后的定位（打开/重开后测量校正） */
 const pos = ref({ x: 0, y: 0 })
+
+// ---- 子菜单状态（watcher 会引用，必须先声明；ref 无提升）----
+const submenuFor = ref<string | null>(null)
+const submenuPos = ref({ x: 0, y: 0 })
+const submenuEl = ref<HTMLElement | null>(null)
+const submenuItems = ref<CtxMenuItem[]>([])
+const focusIndex = ref(-1)
+const subFocusIndex = ref(-1)
 
 watch(
   () => [store.visible, store.x, store.y] as const,
@@ -39,10 +47,6 @@ function adjustPos() {
 }
 
 // ---- 子菜单（hover 展开）----
-const submenuFor = ref<string | null>(null)
-const submenuPos = ref({ x: 0, y: 0 })
-const submenuEl = ref<HTMLElement | null>(null)
-const submenuItems = ref<CtxMenuItem[]>([])
 
 function onItemEnter(item: CtxMenuItem, e: MouseEvent) {
   if (!item.children?.length) {
@@ -85,6 +89,19 @@ function onSubItemRun(item: CtxMenuItem) {
   item.run?.()
 }
 
+/** 子菜单内键盘上下选择 */
+function onSubKey(e: KeyboardEvent) {
+  if (!submenuItems.value.length) return
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+  e.preventDefault()
+  const buttons = submenuEl.value?.querySelectorAll<HTMLElement>('.ctx-item')
+  if (!buttons?.length) return
+  const cur = Math.max(0, subFocusIndex.value)
+  const step = e.key === 'ArrowDown' ? 1 : -1
+  subFocusIndex.value = (cur + step + buttons.length) % buttons.length
+  buttons[subFocusIndex.value]?.focus()
+}
+
 // ---- 全局关闭监听（open 期间挂载）----
 function onWinPointerDown(e: PointerEvent) {
   const target = e.target as HTMLElement | null
@@ -92,9 +109,79 @@ function onWinPointerDown(e: PointerEvent) {
   store.close()
 }
 
-function onWinKey(e: KeyboardEvent) {
-  if (e.key === 'Escape') store.close()
+// ---- 键盘导航（无障碍）：↑↓ 循环焦点、Enter/Space 执行、→ 展开子菜单、← 收起 ----
+/** 当前可交互（未禁用）项的下标列表 */
+function enabledIndexes(items: CtxMenuItem[]): number[] {
+  return items.map((it, i) => (it.disabled ? -1 : i)).filter((i) => i >= 0)
 }
+
+function focusEntry(index: number) {
+  const btn = el.value?.querySelectorAll<HTMLElement>(':scope > .ctx-group > .ctx-item')[index]
+  btn?.focus()
+}
+
+watch(
+  () => store.visible,
+  (on) => {
+    focusIndex.value = -1
+    subFocusIndex.value = -1
+    if (on) nextTick(() => focusEntry(enabledIndexes(flatItems.value)[0] ?? -1))
+  },
+)
+
+/** 当前展开的子菜单项（用于 →/← 与焦点切换） */
+function openSub(item: CtxMenuItem | undefined) {
+  if (!item?.children?.length) return
+  submenuItems.value = item.children
+  submenuFor.value = item.id
+  subFocusIndex.value = 0
+  nextTick(() => {
+    const sm = submenuEl.value
+    sm?.querySelectorAll<HTMLElement>('.ctx-item')[0]?.focus()
+  })
+}
+
+function onWinKey(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    if (submenuFor.value) {
+      submenuFor.value = null
+      subFocusIndex.value = -1
+      focusEntry(focusIndex.value)
+    } else {
+      store.close()
+    }
+    e.preventDefault()
+    return
+  }
+  if (!store.visible) return
+  const enabled = enabledIndexes(flatItems.value)
+  if (!enabled.length) return
+
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    // 子菜单打开时方向键由子菜单自行处理
+    if (submenuFor.value && (e.target as HTMLElement)?.closest('.ctx-submenu')) return
+    e.preventDefault()
+    const cur = focusIndex.value < 0 ? -1 : enabled.indexOf(focusIndex.value)
+    const step = e.key === 'ArrowDown' ? 1 : -1
+    focusIndex.value = enabled[(cur + step + enabled.length) % enabled.length]
+    focusEntry(focusIndex.value)
+    return
+  }
+  if ((e.key === 'Enter' || e.key === ' ') && focusIndex.value >= 0) {
+    e.preventDefault()
+    const item = flatItems.value[focusIndex.value]
+    if (item?.children?.length) openSub(item)
+    else if (item) onItemRun(item)
+    return
+  }
+  if (e.key === 'ArrowRight' && focusIndex.value >= 0) {
+    e.preventDefault()
+    openSub(flatItems.value[focusIndex.value])
+  }
+}
+
+/** 扁平化后的全部菜单项（键盘遍历顺序 = 视觉顺序） */
+const flatItems = computed<CtxMenuItem[]>(() => store.groups.flatMap((g) => g.items))
 
 function onWheel(e: WheelEvent) {
   const target = e.target as HTMLElement | null
@@ -185,6 +272,7 @@ function headerIcon(kind: string) {
             role="menuitem"
             @mouseenter="onItemEnter(item, $event)"
             @click="onItemRun(item)"
+            @keydown="onWinKey"
           >
             <span class="ctx-item-icon"><FontAwesomeIcon v-if="item.icon" :icon="item.icon" /></span>
             <span class="ctx-item-label">{{ item.label }}</span>
@@ -210,6 +298,7 @@ function headerIcon(kind: string) {
           :disabled="sub.disabled"
           role="menuitem"
           @click="onSubItemRun(sub)"
+          @keydown="onSubKey"
         >
           <span class="ctx-item-label">{{ sub.label }}</span>
           <span v-if="sub.subtitle" class="ctx-item-sub">{{ sub.subtitle }}</span>

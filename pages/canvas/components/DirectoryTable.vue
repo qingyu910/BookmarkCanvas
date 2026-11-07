@@ -258,7 +258,11 @@ function cancelNewDir() {
 // 编辑态保留原生菜单）；右键拖拽平移结束时不弹（ctxMenu.suppressNext）。
 function onTableContextMenu(e: MouseEvent) {
   if (!dir.value) return
-  if (editingName.value) return // 重命名输入框保留浏览器原生菜单
+  if (editingName.value) {
+    // 重命名输入框保留浏览器原生菜单：阻止冒泡到画布根的自定义菜单
+    e.stopPropagation()
+    return
+  }
   if (ctxMenu.suppressNext) return
   e.preventDefault()
   e.stopPropagation()

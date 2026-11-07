@@ -251,7 +251,12 @@ const ctx = useCtxMenuStore()
 function onRowContextMenu(e: MouseEvent) {
   const it = item.value
   if (!it) return
-  if (editing.value) return // 编辑态保留浏览器原生菜单（输入框右键粘贴）
+  if (editing.value) {
+    // 编辑态保留浏览器原生菜单（输入框右键粘贴）：必须阻止冒泡，
+    // 否则事件会到达表格/画布根并被 preventDefault 后弹出自定义菜单。
+    e.stopPropagation()
+    return
+  }
   if (ctx.suppressNext) return // 右键拖拽平移画布结束，吞掉本次 contextmenu
   e.preventDefault()
   e.stopPropagation()

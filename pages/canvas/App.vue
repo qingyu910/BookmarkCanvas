@@ -27,6 +27,7 @@ const pins = usePinsStore()
 
 const ready = ref(false)
 let detach: (() => void) | null = null
+let detachPins: (() => void) | null = null
 
 onMounted(async () => {
   await Promise.all([
@@ -50,11 +51,14 @@ onMounted(async () => {
   )
   // 画布打开期间实时同步（F4）
   detach = bookmarks.attachListeners()
+  // 固定书签跨页面同步：popup 改固定项时画布实时跟随（与 popup 对称的 storage 对账）
+  detachPins = pins.attachStorageListener()
   ready.value = true
 })
 
 onBeforeUnmount(() => {
   detach?.()
+  detachPins?.()
 })
 </script>
 
