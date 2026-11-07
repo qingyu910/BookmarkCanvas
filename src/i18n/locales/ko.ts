@@ -128,6 +128,8 @@ const ko: MessageSchema = {
     countItems: '{count}개',
     brokenItems: '깨진 링크 {count}개',
     more: '더 많은 작업',
+    showAll: '모두 표시 (총 {total}개)',
+    moreRows: '{count}개가 숨겨져 있습니다. 클릭하여 {total}개 모두 표시',
   },
   trash: {
     open: '휴지통',

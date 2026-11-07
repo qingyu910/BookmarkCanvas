@@ -57,6 +57,8 @@ export default tseslint.config(
     },
     rules: {
       'no-console': 'off',
+      // 生成脚本由 .workbuddy 迁移而来，保留其原样以便后续同步
+      '@typescript-eslint/no-unused-vars': 'off',
     },
   },
 )

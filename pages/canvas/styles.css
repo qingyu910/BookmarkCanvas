@@ -359,6 +359,23 @@ button:focus-visible,
   padding: 8px 10px;
   color: var(--text-faint);
 }
+/* 超长目录折叠：底部「展开全部」按钮 */
+.fb-table-more {
+  display: block;
+  width: calc(100% - 16px);
+  margin: 4px 8px 2px;
+  padding: 6px 8px;
+  border: 1px dashed var(--border);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--fs-meta);
+  cursor: pointer;
+}
+.fb-table-more:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .drop-line {
   position: absolute;
   height: 2px;

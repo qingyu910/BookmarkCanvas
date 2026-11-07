@@ -64,7 +64,9 @@ src/
   popup/                      扩展弹窗：随机 / 最近添加双 tab + 搜索直达 + 快捷入口 + 状态摘要
   background.ts               最小 background service worker：onCommand 打开画布
   lib/                        纯逻辑层（外部依赖一律参数注入，可独立单测）
-    tree.ts                   全树扁平化（nodes / childIds 双表结构）
+    tree.ts                   全树扁平化（nodes / childIds 双表结构）+ 固定文件夹保护判定
+    probe.ts                  探测策略（可选站点权限、内网地址拦截）
+    rowWindow.ts              行级虚拟化窗口计算（纯函数，供超长目录裁剪）
     layout.ts                 画布布局常量与布局算法
     storage.ts                chrome.storage.local 读写（400ms 去抖）
     connectivity.ts           连通性检测（HEAD→GET 回退、WAF 判定）
@@ -94,7 +96,7 @@ tests/
   unit/                       vitest 单测：lib 纯逻辑 + store 层（chrome API mock 注入）
   integration/                集成测试
   e2e/                        Playwright 烟囱测试
-tools/                        Node 工具脚本：gen-icons.mjs（图标生成）、pack.mjs（打包）
+tools/                        Node 工具脚本：gen-icons.mjs（扩展图标）、gen-icon-themes.mjs（图标主题数据，需联网）、pack.mjs（打包）
 _locales/                     扩展名称/描述的多语言清单
 icons/                        扩展图标
 ```
@@ -113,6 +115,13 @@ npm run typecheck  # vue-tsc 类型检查（extension.js 编译不查类型，�
 ```
 
 **加载到 Chrome**：打开 `chrome://extensions` → 开启「开发者模式」→「加载已解压的扩展程序」→ 选择 `dist/chromium` 目录。点击工具栏弹窗中的按钮即可打开画布页。
+
+## 开发约定
+
+- 包管理器统一 pnpm（`package.json.packageManager`），不要提交 npm 锁文件。
+- 提交前跑：`pnpm run lint && pnpm run typecheck && pnpm test`。
+- 改动图标主题数据后运行 `node tools/gen-icon-themes.mjs` 并提交生成结果。
+- 新增文案必须同时更新 5 个 locale（`tests/unit/i18n-parity.test.ts` 会校验键与占位符）。
 
 ## 测试
 

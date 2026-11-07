@@ -53,8 +53,20 @@ const { t } = useI18n()
 
 const dir = computed(() => bookmarks.directory(props.dirId))
 /** 原始混合顺序子项（B2 新语义：与 chrome 书签管理器一致） */
-const childIds = computed(() => bookmarks.rawChildren(props.dirId))
-const isEmpty = computed(() => childIds.value.length === 0)
+const allChildIds = computed(() => bookmarks.rawChildren(props.dirId))
+
+// ---- 超长目录折叠（性能）：千级书签目录默认只渲染前 COLLAPSED_ROWS 项，
+// 底部「展开全部」按需挂载。表高随内容增长（画布上表格即内容载体），
+// 不能改用内部滚动，故以折叠代替行级虚拟化。 ----
+const COLLAPSED_ROWS = 60
+const expanded = ref(false)
+const childIds = computed(() =>
+  expanded.value ? allChildIds.value : allChildIds.value.slice(0, COLLAPSED_ROWS),
+)
+const hiddenCount = computed(() =>
+  Math.max(0, allChildIds.value.length - COLLAPSED_ROWS),
+)
+const isEmpty = computed(() => allChildIds.value.length === 0)
 const isDirId = (id: string): boolean => bookmarks.tree.nodes[id]?.url == null
 /** 批量检测用的书签子集（childBookmarks getter 保留给统计/布局用途） */
 const bookmarkIds = computed(() => bookmarks.childBookmarks(props.dirId))
@@ -389,6 +401,17 @@ function onTableContextMenu(e: MouseEvent) {
         <button type="button" class="btn ok" :title="$t('common.save')" :aria-label="$t('common.save')" @pointerdown.stop @click.stop="commitNewDir"><FontAwesomeIcon :icon="ICONS.SAVE" /></button>
         <button type="button" class="btn del" :title="$t('common.cancel')" :aria-label="$t('common.cancel')" @pointerdown.stop @click.stop="cancelNewDir"><FontAwesomeIcon :icon="ICONS.CANCEL" /></button>
       </div>
+      <!-- 超长目录折叠提示：避免单表千行一次性挂载 -->
+      <button
+        v-if="hiddenCount && !expanded"
+        type="button"
+        class="fb-table-more"
+        :title="$t('dir.showAll', { total: allChildIds.length })"
+        @pointerdown.stop
+        @click.stop="expanded = true"
+      >
+        {{ $t('dir.moreRows', { count: hiddenCount, total: allChildIds.length }) }}
+      </button>
       <div v-if="isEmpty && !creatingBookmark && !creatingDir" class="empty-row">{{ $t('dir.empty') }}</div>
     </div>
 

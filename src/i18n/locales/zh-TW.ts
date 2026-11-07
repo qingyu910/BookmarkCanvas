@@ -127,6 +127,8 @@ const zhTW: MessageSchema = {
     newSubdir: '新增子目錄',
     countItems: '{count} 項',
     brokenItems: '{count} 個失效',
+    showAll: '展開全部（共 {total} 項）',
+    moreRows: '尚有 {count} 項未顯示，點擊展開全部 {total} 項',
     more: '更多操作',
   },
   trash: {

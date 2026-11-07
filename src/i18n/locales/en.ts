@@ -128,6 +128,8 @@ const en: MessageSchema = {
     countItems: '{count} items',
     brokenItems: '{count} broken',
     more: 'More actions',
+    showAll: 'Show all ({total} items)',
+    moreRows: '{count} more items hidden — show all {total}',
   },
   trash: {
     open: 'Recycle bin',

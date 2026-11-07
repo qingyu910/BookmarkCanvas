@@ -128,6 +128,8 @@ const ja: MessageSchema = {
     countItems: '{count} 件',
     brokenItems: 'リンク切れ {count} 件',
     more: 'その他の操作',
+    showAll: 'すべて表示（全 {total} 件）',
+    moreRows: '残り {count} 件は非表示です。クリックで全 {total} 件を表示',
   },
   trash: {
     open: 'ごみ箱',

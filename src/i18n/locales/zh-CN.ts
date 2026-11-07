@@ -132,6 +132,8 @@ const zhCN = {
     countItems: '{count} 项',
     brokenItems: '{count} 个失效',
     more: '更多操作',
+    showAll: '展开全部（共 {total} 项）',
+    moreRows: '还有 {count} 项未显示，点击展开全部 {total} 项',
   },
   trash: {
     open: '回收站',
