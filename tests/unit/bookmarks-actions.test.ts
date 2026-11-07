@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useBookmarksStore } from '../../src/stores/bookmarks'
 import { useToastStore } from '../../src/stores/toast'
-import { resetChromeStore } from './setup'
+import { resetChromeStore, mockGetTree } from './setup'
 
 /** 样本书签树：根 0 -> 书签栏 1 -> [b1,b2,工作目录d1->[b3]] */
 const TREE = {
@@ -30,7 +30,7 @@ const TREE = {
 }
 
 async function loadStore() {
-  vi.mocked(chrome.bookmarks.getTree).mockResolvedValue([TREE])
+  mockGetTree.mockResolvedValue([TREE])
   const bookmarks = useBookmarksStore()
   await bookmarks.load()
   return bookmarks
@@ -239,7 +239,7 @@ describe('dirSlotToApiIndex / bookmarkSlotToApiIndex 边界（任务 3）', () =
   }
 
   async function loadMixed() {
-    vi.mocked(chrome.bookmarks.getTree).mockResolvedValue([MIXED_TREE])
+    mockGetTree.mockResolvedValue([MIXED_TREE])
     const bookmarks = useBookmarksStore()
     await bookmarks.load()
     return bookmarks

@@ -93,6 +93,10 @@ const ko: MessageSchema = {
     batchCheck: '전체 연결 확인',
     checkNoBookmarks: '이 폴더에 확인할 북마크가 없습니다',
     checkResult: '확인 완료: 총 {total}개, 접근 가능 {reachable}, 접근 불가 {unreachable}, 제한 의심 {uncertain}',
+    skipped: '내부/로컬 주소 {skipped}개 건너뜀',
+    privateHost: '내부 또는 로컬 주소는 검사하지 않습니다 (개인정보 보호)',
+    invalidUrl: 'http/https URL만 지원합니다',
+    permissionDenied: '이 사이트 접근 권한이 없어 검사를 취소했습니다',
   },
   sidebar: {
     new: '새로 만들기',

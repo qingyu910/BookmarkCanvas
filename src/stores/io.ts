@@ -135,7 +135,7 @@ export const useIoStore = defineStore('io', {
 
       const createOne = async (node: ImportNode, parentId: string): Promise<string | null> => {
         try {
-          const arg: chrome.bookmarks.BookmarkCreateArg = { parentId, title: node.title }
+          const arg: chrome.bookmarks.CreateDetails = { parentId, title: node.title }
           if (node.url != null) arg.url = node.url
           const made = await chrome.bookmarks.create(arg)
           created++

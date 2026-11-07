@@ -1,0 +1,6 @@
+dist/
+node_modules/
+docs/
+.workbuddy/
+pnpm-lock.yaml
+*.zip

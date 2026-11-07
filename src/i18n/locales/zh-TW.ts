@@ -93,6 +93,10 @@ const zhTW: MessageSchema = {
     batchCheck: '批次檢測連通性',
     checkNoBookmarks: '此目錄沒有可直接檢測的書籤',
     checkResult: '檢測完成：{total} 項，可達 {reachable}，不可達 {unreachable}，疑似受限 {uncertain}',
+    skipped: '已略過內網/本機位址 {skipped} 項',
+    privateHost: '內網或本機位址不偵測（隱私保護）',
+    invalidUrl: '僅支援 http/https 位址',
+    permissionDenied: '未取得該網站的存取權限，偵測已取消',
   },
   sidebar: {
     new: '新建',

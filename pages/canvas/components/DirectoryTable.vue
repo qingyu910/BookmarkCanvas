@@ -115,12 +115,18 @@ async function checkAll() {
     return
   }
   batchChecking.value = true
-  const res = await connectivity.checkBatch(urls)
+  // 权限申请必须在点击手势内同步发起：先 request，再进入批量探测
+  const { denied } = await connectivity.requestPermissions(urls)
+  const res = await connectivity.checkBatch(urls, new Set(denied))
   batchChecking.value = false
-  toast.show(
-    t('conn.checkResult', { total: res.total, reachable: res.reachable, unreachable: res.unreachable, uncertain: res.uncertain }),
-    'info',
-  )
+  const text = t('conn.checkResult', {
+    total: res.total,
+    reachable: res.reachable,
+    unreachable: res.unreachable,
+    uncertain: res.uncertain,
+  })
+  // 内网/本机地址被跳过（隐私策略），单独补充提示
+  toast.show(res.skipped ? `${text} · ${t('conn.skipped', { skipped: res.skipped })}` : text, 'info')
 }
 
 // ---- 重命名目录 ----

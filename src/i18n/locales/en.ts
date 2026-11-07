@@ -93,6 +93,10 @@ const en: MessageSchema = {
     batchCheck: 'Check all connectivity',
     checkNoBookmarks: 'No bookmarks to check in this folder',
     checkResult: 'Done: {total} items, {reachable} reachable, {unreachable} unreachable, {uncertain} restricted',
+    skipped: 'Skipped {skipped} private/local address(es)',
+    privateHost: 'Private or local addresses are not probed (privacy)',
+    invalidUrl: 'Only http/https URLs are supported',
+    permissionDenied: 'Permission for this site was not granted; check cancelled',
   },
   sidebar: {
     new: 'New',

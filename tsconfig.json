@@ -9,7 +9,7 @@
     "noFallthroughCasesInSwitch": true,
     "jsx": "preserve",
     "lib": ["ES2021", "DOM", "DOM.Iterable"],
-    "types": ["chrome"],
+    "types": ["chrome", "node"],
     "skipLibCheck": true,
     "esModuleInterop": true,
     "isolatedModules": true,

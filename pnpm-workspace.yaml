@@ -1,0 +1,14 @@
+allowBuilds:
+  vue-demi: true
+  esbuild: true
+
+onlyBuiltDependencies:
+  - esbuild
+  - vue-demi
+
+overrides:
+  # 传递依赖锁在 1.2.1（GHSA-68fv-2mgg-jv7q）；上游允许 ^1.0.2
+  source-map-js: ^1.2.2
+  # 仅构建链使用（webpack/ajv），同主版本安全修复，不进入运行时产物
+  follow-redirects: ^1.16.2
+  js-yaml: ^4.3.2

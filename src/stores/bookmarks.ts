@@ -706,13 +706,13 @@ export const useBookmarksStore = defineStore('bookmarks', {
           unmodifiable: (node as chrome.bookmarks.BookmarkTreeNode & { unmodifiable?: BookmarkNode['unmodifiable'] }).unmodifiable,
         })
       }
-      const onMoved = (id: string, info: chrome.bookmarks.BookmarkMoveInfo) => {
+      const onMoved = (id: string, info: Parameters<Parameters<typeof chrome.bookmarks.onMoved.addListener>[0]>[1]) => {
         this.reconcileMoved(id, { parentId: info.parentId, index: info.index })
       }
       const onRemoved = (id: string) => {
         this.reconcileRemoved(id)
       }
-      const onChanged = (id: string, info: chrome.bookmarks.BookmarkChangeInfo) => {
+      const onChanged = (id: string, info: Parameters<Parameters<typeof chrome.bookmarks.onChanged.addListener>[0]>[1]) => {
         this.reconcileChanged(id, { title: info.title, url: info.url })
       }
       chrome.bookmarks.onCreated.addListener(onCreated)

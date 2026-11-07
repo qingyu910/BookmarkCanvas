@@ -34,7 +34,7 @@ let trashSeq = 0
 async function recreate(node: SerializedNode, parentId: string, index?: number): Promise<string> {
   const createdIds: string[] = []
   const build = async (n: SerializedNode, pid: string, at?: number): Promise<string> => {
-    const arg: chrome.bookmarks.BookmarkCreateArg = { parentId: pid, title: n.title, index: at }
+    const arg: chrome.bookmarks.CreateDetails = { parentId: pid, title: n.title, index: at }
     if (n.url != null) arg.url = n.url
     const created = await chrome.bookmarks.create(arg)
     createdIds.push(created.id)

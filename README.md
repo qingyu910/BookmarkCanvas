@@ -54,12 +54,12 @@
 - 最近添加：dateAdded 最新的 3 条（排除已固定）
 - 行尾悬停操作：固定 / 复制 URL / 复制 Markdown 链接
 - 快捷入口：打开画布 / 回收站 / 去重（带待处理数角标，直达对应视图）
-- 全局快捷键 Ctrl+Shift+B（macOS ⌘⇧B）直达画布（可在 chrome://extensions/shortcuts 改绑）
+- 全局快捷键 Alt+Shift+B（macOS ⌥⇧B）直达画布（可在 chrome://extensions/shortcuts 改绑；未使用 Chrome 保留的 Ctrl+Shift+B）
 
 ## 目录结构
 
 ```
-manifest.json                 MV3 清单：popup 入口 / background SW（快捷键）/ commands / 权限（bookmarks、storage）
+manifest.json                 MV3 清单：popup 入口 / background SW（快捷键）/ commands / 权限（bookmarks、storage）+ 可选站点权限（连通性检测）
 src/
   popup/                      扩展弹窗：随机 / 最近添加双 tab + 搜索直达 + 快捷入口 + 状态摘要
   background.ts               最小 background service worker：onCommand 打开画布
@@ -106,7 +106,7 @@ icons/                        扩展图标
 ## 安装与运行
 
 ```bash
-npm install
+pnpm install
 npm run dev        # 开发模式：监听源码变化并产出 dist/chromium/，自动重载
 npm run build      # 生产构建：产出 dist/chromium/
 npm run typecheck  # vue-tsc 类型检查（extension.js 编译不查类型，需单独跑）
@@ -117,10 +117,12 @@ npm run typecheck  # vue-tsc 类型检查（extension.js 编译不查类型，�
 ## 测试
 
 ```bash
-npm test             # vitest 单测（一次性）
-npm run test:watch   # vitest watch 模式
-npm run build        # e2e 前置：需要 dist/chromium/
-npm run e2e          # Playwright 烟囱测试（需系统安装 Chromium，headed 模式）
+pnpm test               # vitest 单测（一次性）
+pnpm run test:coverage  # 单测 + 覆盖率（门槛 lines 50 / functions 60）
+pnpm run lint           # ESLint（TypeScript + Vue）
+pnpm run format:check   # Prettier 格式校验
+pnpm run build        # e2e 前置：需要 dist/chromium/
+pnpm run e2e          # Playwright 烟囱测试（需系统安装 Chromium，headed 模式）
 ```
 
 ## 打包发布
@@ -128,6 +130,12 @@ npm run e2e          # Playwright 烟囱测试（需系统安装 Chromium，head
 ```bash
 npm run pack         # tools/pack.mjs：将 dist 打包为可分发的 zip
 ```
+
+## 隐私与第三方许可
+
+- 隐私说明见 [PRIVACY.md](PRIVACY.md)：完全本地运行，书签数据不上传。
+- 连通性检测按域名申请可选权限，且默认跳过内网/本机地址。
+- 第三方图标与依赖许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 ## 许可证
 

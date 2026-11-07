@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { normalizePins, sanitizePins, togglePin } from '../../src/lib/pins'
 import { useBookmarksStore } from '../../src/stores/bookmarks'
 import { usePinsStore } from '../../src/stores/pins'
-import { resetChromeStore, storageEvents } from './setup'
+import { resetChromeStore, storageEvents, mockGetTree } from './setup'
 import type { BookmarkTree } from '../../src/lib/tree'
 
 /** 最小树：根 0 -> 书签栏 1 -> b1/b2 + 目录 d1（无书签） */
@@ -63,7 +63,7 @@ describe('pins store', () => {
   })
 
   async function load() {
-    vi.mocked(chrome.bookmarks.getTree).mockResolvedValue([TREE])
+    mockGetTree.mockResolvedValue([TREE])
     const bookmarks = useBookmarksStore()
     await bookmarks.load()
     return bookmarks

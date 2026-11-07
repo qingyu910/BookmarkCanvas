@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useBookmarksStore } from '../../src/stores/bookmarks'
-import { resetChromeStore } from './setup'
+import { resetChromeStore, mockGetTree } from './setup'
 
 const TREE = {
   id: '0',
@@ -29,7 +29,7 @@ const TREE = {
 }
 
 async function loadStore() {
-  vi.mocked(chrome.bookmarks.getTree).mockResolvedValue([TREE])
+  mockGetTree.mockResolvedValue([TREE])
   const bookmarks = useBookmarksStore()
   await bookmarks.load()
   return bookmarks

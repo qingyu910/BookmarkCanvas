@@ -93,6 +93,10 @@ const ja: MessageSchema = {
     batchCheck: '全件の接続を確認',
     checkNoBookmarks: 'このフォルダに確認可能なブックマークはありません',
     checkResult: '確認完了：{total} 件、到達可能 {reachable}、到達不可 {unreachable}、制限疑い {uncertain}',
+    skipped: '内部/ローカルアドレス {skipped} 件をスキップ',
+    privateHost: '内部/ローカルアドレスは検証しません（プライバシー保護）',
+    invalidUrl: 'http/https の URL のみ対応',
+    permissionDenied: 'このサイトの権限が未許可のため、確認を中止しました',
   },
   sidebar: {
     new: '新規',

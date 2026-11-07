@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useBookmarksStore } from '../../src/stores/bookmarks'
 import { usePositionsStore } from '../../src/stores/positions'
-import { resetChromeStore } from './setup'
+import { resetChromeStore, mockGetTree } from './setup'
 
 /** 根 0 -> 书签栏 1 -> [b1, 工作 d1, 阅读 d2] */
 const TREE = {
@@ -40,7 +40,7 @@ describe('positions 与删除失败的一致性', () => {
   })
 
   async function load() {
-    vi.mocked(chrome.bookmarks.getTree).mockResolvedValue([TREE])
+    mockGetTree.mockResolvedValue([TREE])
     const bookmarks = useBookmarksStore()
     await bookmarks.load()
     return bookmarks

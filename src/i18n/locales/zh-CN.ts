@@ -97,6 +97,10 @@ const zhCN = {
     batchCheck: '批量检测连通性',
     checkNoBookmarks: '该目录没有可直接检测的书签',
     checkResult: '检测完成：{total} 项，可达 {reachable}，不可达 {unreachable}，疑似受限 {uncertain}',
+    skipped: '已跳过内网/本机地址 {skipped} 项',
+    privateHost: '内网或本机地址不探测（隐私保护）',
+    invalidUrl: '仅支持 http/https 地址',
+    permissionDenied: '未获得该站点的访问权限，检测已取消',
   },
   sidebar: {
     new: '新建',

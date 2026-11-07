@@ -3,29 +3,44 @@
   "version": "1.2.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.9.1",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "dev": "extension dev",
     "build": "extension build",
     "pack": "node tools/pack.mjs",
     "typecheck": "vue-tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "e2e": "playwright test -c tests/e2e/playwright.config.ts"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^7.3.1",
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@fortawesome/vue-fontawesome": "^3.3.3",
-    "pinia": "^2.2.6",
-    "vue": "^3.5.13",
-    "vue-i18n": "^11.4.10"
+    "pinia": "^2.3.1",
+    "vue": "^3.5.45",
+    "vue-i18n": "^11.4.18"
   },
   "devDependencies": {
-    "@playwright/test": "^1.49.0",
-    "@types/chrome": "^0.0.287",
-    "extension": "^4.1.5",
-    "typescript": "^5.6.3",
-    "vitest": "^2.1.8",
-    "vue-tsc": "^3.3.11"
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.0",
+    "@types/chrome": "^0.3.7",
+    "@types/node": "^24.19.2",
+    "@vitest/coverage-v8": "4.1.12",
+    "eslint": "^9.39.0",
+    "eslint-plugin-vue": "^10.6.0",
+    "extension": "^4.1.39",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.48.0",
+    "vitest": "^4.1.12",
+    "vue-tsc": "^3.3.14"
   }
 }

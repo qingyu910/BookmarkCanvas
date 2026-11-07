@@ -43,7 +43,11 @@ const store: Record<string, unknown> = {}
 
 const chromeMock = {
   bookmarks: {
-    getTree: vi.fn(async () => []),
+    /**
+     * 测试用宽松签名：新 @types/chrome 的 getTree 有 Promise/回调两个重载，
+     * 推断为 void；测试需要 mockResolvedValue 任意树形状，故显式声明返回类型。
+     */
+    getTree: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(async () => [] as unknown[]),
     get: vi.fn(async () => []),
     create: vi.fn(async (p: unknown) => ({ id: 'gen-1', parentId: '0', title: '', ...(p as object) })),
     move: vi.fn(async () => {}),
@@ -69,6 +73,11 @@ const chromeMock = {
     id: 'test-extension-id',
     getURL: vi.fn((p: string) => `chrome-extension://test-id/${p}`),
   },
+  permissions: {
+    // 单测默认已授权：避免每个用例都要走权限分支
+    contains: vi.fn(async () => true),
+    request: vi.fn(async () => true),
+  },
   tabs: {
     create: vi.fn(),
   },
@@ -90,6 +99,31 @@ export function resetChromeStore() {
 
 export function getEvents() {
   return bookmarksEvents
+}
+
+/**
+ * getTree mock 的强类型视图。
+ * 新版 @types/chrome 为 getTree 提供了 Promise/回调两个重载，vi.mocked 会选到
+ * 回调签名（返回 void），使 mockResolvedValue 的类型退化为 void。
+ * 测试统一通过该视图设置任意树形状。
+ */
+export const mockGetTree = chrome.bookmarks.getTree as unknown as {
+  mockResolvedValue(value: unknown): void
+  mockRejectedValueOnce(error: unknown): void
+}
+
+/**
+ * permissions.request/contains mock 的强类型视图（新 @types/chrome 的重载
+ * 会让 vi.mocked 推断出 void，测试无法 mockResolvedValue(false)）。
+ */
+export const mockPermissionRequest = chrome.permissions.request as unknown as {
+  mockResolvedValueOnce(value: boolean): void
+  mockResolvedValue(value: boolean): void
+}
+
+export const mockPermissionContains = chrome.permissions.contains as unknown as {
+  mockResolvedValueOnce(value: boolean): void
+  mockResolvedValue(value: boolean): void
 }
 
 export { storageEvents }

@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useBookmarksStore } from '../../src/stores/bookmarks'
 import { useDedupeStore } from '../../src/stores/dedupe'
 import { useToastStore } from '../../src/stores/toast'
-import { resetChromeStore } from './setup'
+import { resetChromeStore, mockGetTree } from './setup'
 
 /** 样本：a.example 三份（dateAdded 不同），b.example 两份，c 一份 */
 const TREE = {
@@ -29,7 +29,7 @@ const TREE = {
 }
 
 async function load() {
-  vi.mocked(chrome.bookmarks.getTree).mockResolvedValue([TREE])
+  mockGetTree.mockResolvedValue([TREE])
   const bookmarks = useBookmarksStore()
   await bookmarks.load()
   return bookmarks
