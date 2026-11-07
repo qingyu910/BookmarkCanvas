@@ -18,6 +18,10 @@ export interface BookmarkNode {
   path: string
   /** 创建时间戳（ms，chrome API 自带；去重「保留最新」K3 与导出 L2 使用）。缺失时为 0 */
   dateAdded: number
+  /** Chrome 134+ 的文件夹类型；旧版本或普通目录为 undefined */
+  folderType?: 'bookmarks-bar' | 'other' | 'mobile' | 'managed'
+  /** 节点被策略锁定（如企业受管）时不可修改 */
+  unmodifiable?: 'managed'
 }
 
 export interface BookmarkTree {
@@ -33,6 +37,8 @@ interface RawNode {
   url?: string
   index?: number
   dateAdded?: number
+  folderType?: BookmarkNode['folderType']
+  unmodifiable?: BookmarkNode['unmodifiable']
   children?: RawNode[]
 }
 
@@ -59,6 +65,8 @@ export function flattenTree(root: RawNode): BookmarkTree {
       index: node.index ?? 0,
       path: isBookmark ? '' : parentPath,
       dateAdded: node.dateAdded ?? 0,
+      ...(node.folderType ? { folderType: node.folderType } : {}),
+      ...(node.unmodifiable ? { unmodifiable: node.unmodifiable } : {}),
     }
 
     if (!node.children?.length) return
@@ -84,4 +92,58 @@ export function rootIdOf(tree: BookmarkTree): string | null {
     if (node.parentId === null) return node.id
   }
   return null
+}
+
+/**
+ * 书签栏（Bookmarks bar）目录 id。
+ * 优先用 Chrome 134+ 的 folderType；旧版无该字段时退回根的第一个目录子级
+ * （Chrome 固定顺序：书签栏 / 其他书签 / 移动设备书签）。
+ */
+export function bookmarkBarIdOf(tree: BookmarkTree, rootId: string | null): string | null {
+  if (!rootId) return null
+  for (const node of Object.values(tree.nodes)) {
+    if (node.url == null && node.folderType === 'bookmarks-bar') return node.id
+  }
+  for (const id of tree.childIds[rootId] ?? []) {
+    if (tree.nodes[id]?.url == null) return id
+  }
+  return null
+}
+
+/**
+ * 不可写入容器 id 集合（不能作为新建/移动落点）：根节点 + 受管目录。
+ * 与「自身不可改名/移动/删除」不同：书签栏与其他书签本身受保护，
+ * 但允许向其中添加内容。
+ */
+export function unwritableContainerIdsOf(tree: BookmarkTree, rootId: string | null): Set<string> {
+  const out = new Set<string>()
+  if (rootId) out.add(rootId)
+  for (const node of Object.values(tree.nodes)) {
+    if (node.url == null && node.unmodifiable === 'managed') out.add(node.id)
+  }
+  return out
+}
+
+/**
+ * 浏览器固定容器 / 策略锁定目录（不可改名、移动、删除）。
+ * - folderType 为 bookmarks-bar / other（Chrome 明确禁止修改这两个特殊文件夹）
+ * - unmodifiable === 'managed'（企业策略锁定）
+ * 旧版 Chrome 无 folderType 时，用根的直接子目录中固定 id '1'、'2' 兜底。
+ */
+export function protectedDirIdsOf(tree: BookmarkTree, rootId: string | null): Set<string> {
+  const out = new Set<string>()
+  let hasFolderType = false
+  for (const node of Object.values(tree.nodes)) {
+    if (node.url != null) continue
+    if (node.folderType) hasFolderType = true
+    if (node.folderType === 'bookmarks-bar' || node.folderType === 'other') out.add(node.id)
+    if (node.unmodifiable === 'managed') out.add(node.id)
+  }
+  if (!hasFolderType && rootId) {
+    // 旧版兜底：Chrome 根节点固定子目录 id
+    for (const legacyId of ['1', '2']) {
+      if (tree.nodes[legacyId]?.url == null) out.add(legacyId)
+    }
+  }
+  return out
 }

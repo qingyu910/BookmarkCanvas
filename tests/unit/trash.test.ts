@@ -155,20 +155,30 @@ describe('trash 纯逻辑', () => {
       expect(p.index).toBe(3) // 1 下现有 b1,b2,d1 共 3 项
     })
 
-    it('原父已删除：fallback 到根末尾', () => {
+    it('原父已删除：fallback 到书签栏末尾（绝不能落到根 0）', () => {
       const t = buildTree()
       const e = entry({ originParentId: 'gone', originIndex: 2 })
       const p = planRestore(e, t, '0')
       expect(p.fellBack).toBe(true)
-      expect(p.targetParentId).toBe('0')
-      expect(p.index).toBe(1) // 根下仅书签栏一项
+      expect(p.targetParentId).toBe('1') // bookmarks bar
+      expect(p.index).toBe(3) // 书签栏下现有 b1,b2,d1 共 3 项
     })
 
-    it('原父存在但不是目录（不可能但防御）：fallback', () => {
+    it('原父是受管目录（不可写）：同样 fallback 到书签栏', () => {
+      const t = buildTree()
+      const e = entry({ originParentId: '1', originIndex: 0 })
+      const p = planRestore(e, t, '0', new Set(['0', '1']))
+      expect(p.fellBack).toBe(true)
+      // 书签栏也被标记为不可写时无可用目标（返回空，绝不落到 root）
+      expect(p.targetParentId).toBe('')
+    })
+
+    it('原父存在但不是目录（不可能但防御）：fallback 到书签栏', () => {
       const t = buildTree()
       const e = entry({ originParentId: 'b1', originIndex: 0 })
       const p = planRestore(e, t, '0')
       expect(p.fellBack).toBe(true)
+      expect(p.targetParentId).toBe('1')
     })
 
     it('originIndex 0 恢复到最前', () => {

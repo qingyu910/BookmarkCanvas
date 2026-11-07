@@ -57,8 +57,47 @@ describe('bookmarks store actions（乐观更新 + 回滚）', () => {
     expect(bookmarks.directoryIds).not.toContain('b1')
   })
 
-  describe('moveBookmark', () => {
-    it('成功：跨目录移动后 childIds 同步迁移', async () => {
+  describe('浏览器固定文件夹保护', () => {
+    it('书签栏/其他书签不可删除、移动、改名（不调用 chrome API）', async () => {
+      const bookmarks = await loadStore()
+      expect(bookmarks.isProtectedDir('1')).toBe(true)
+      expect(await bookmarks.deleteDirectory('1')).toBe(false)
+      expect(await bookmarks.moveDirectory('1', { parentId: 'd1', index: 0 })).toBe(false)
+      expect(await bookmarks.renameDirectory('1', '新名字')).toBe(false)
+      expect(chrome.bookmarks.removeTree).not.toHaveBeenCalled()
+      expect(chrome.bookmarks.move).not.toHaveBeenCalled()
+      expect(chrome.bookmarks.update).not.toHaveBeenCalled()
+      expect(bookmarks.tree.nodes['1'].title).toBe('书签栏')
+    })
+
+    it('根容器不是可写入目标：移动书签/目录到根被拒绝', async () => {
+      const bookmarks = await loadStore()
+      expect(bookmarks.isUnwritableContainer('0')).toBe(true)
+      expect(await bookmarks.moveBookmark('b1', { parentId: '0', index: 0 })).toBe(false)
+      expect(await bookmarks.moveDirectory('d1', { parentId: '0', index: 0 })).toBe(false)
+      expect(chrome.bookmarks.move).not.toHaveBeenCalled()
+    })
+
+    it('普通目录仍可改名/移动/删除', async () => {
+      const bookmarks = await loadStore()
+      expect(bookmarks.isProtectedDir('d1')).toBe(false)
+      expect(await bookmarks.renameDirectory('d1', '新工作')).toBe(true)
+      expect(bookmarks.tree.nodes['d1'].title).toBe('新工作')
+    })
+  })
+
+  describe('删除失败不破坏布局数据', () => {
+    it('删除失败回滚后目录仍在，pendingDeleteIds 清空', async () => {
+      const bookmarks = await loadStore()
+      vi.mocked(chrome.bookmarks.removeTree).mockRejectedValueOnce(new Error('boom'))
+      const ok = await bookmarks.deleteDirectory('d1')
+      expect(ok).toBe(false)
+      expect(bookmarks.directory('d1')).not.toBeNull()
+      expect(bookmarks.pendingDeleteIds).toEqual([])
+    })
+  })
+
+  describe('moveBookmark', () => {    it('成功：跨目录移动后 childIds 同步迁移', async () => {
       const bookmarks = await loadStore()
       const ok = await bookmarks.moveBookmark('b1', { parentId: 'd1', index: 0 })
       expect(ok).toBe(true)

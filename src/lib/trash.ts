@@ -6,6 +6,7 @@
  */
 
 import type { BookmarkTree } from './tree'
+import { bookmarkBarIdOf } from './tree'
 
 /** 序列化节点：书签 url!=null 且无 children；目录 url==null 可有 children（保留 childIds 顺序） */
 export interface SerializedNode {
@@ -104,23 +105,37 @@ export function enforceCap(entries: TrashEntry[], maxCount: number): TrashEntry[
 }
 
 /**
- * 计算条目恢复目标。原父目录仍存在且为目录时恢复到原父、原 index（clamp 到当前 childIds 长度）；
- * 否则 fallback 到 rootId、index 取末尾（追加）。
+ * 计算条目恢复目标。原父目录仍存在且可写入时恢复到原父、原 index
+ * （clamp 到当前 childIds 长度）；否则 fallback 到书签栏末尾（追加）。
+ *
+ * 注意：不能 fallback 到 Chrome 根节点（'0'）——根是固定容器，API 禁止向其
+ * 添加子节点，恢复会直接失败。unwritableIds 传「不可写入容器」（根 + 受管目录）；
+ * 书签栏本身不可改名移动删除，但允许写入，因此不在该集合内。
  */
 export function planRestore(
   entry: TrashEntry,
   tree: BookmarkTree,
   rootId: string | null,
+  unwritableIds: ReadonlySet<string> = new Set(),
 ): { targetParentId: string; index: number; fellBack: boolean } {
+  const writable = (id: string | null | undefined): id is string => {
+    if (!id) return false
+    const node = tree.nodes[id]
+    return node != null && node.url == null && !unwritableIds.has(id)
+  }
   const origin = tree.nodes[entry.originParentId]
-  if (origin && origin.url == null) {
+  if (origin && writable(origin.id)) {
     const childCount = (tree.childIds[entry.originParentId] ?? []).length
     const index = Math.max(0, Math.min(entry.originIndex, childCount))
     return { targetParentId: entry.originParentId, index, fellBack: false }
   }
-  // fallback：恢复到根目录末尾
-  const rootChildCount = rootId ? (tree.childIds[rootId] ?? []).length : 0
-  return { targetParentId: rootId ?? entry.originParentId, index: rootChildCount, fellBack: true }
+  // fallback：书签栏末尾（书签栏可写；root 永远不可写）
+  const barId = bookmarkBarIdOf(tree, rootId)
+  if (!writable(barId)) {
+    // 理论上不存在：无书签栏时无法恢复。返回空目标由调用方报错，绝不落到根。
+    return { targetParentId: '', index: 0, fellBack: true }
+  }
+  return { targetParentId: barId, index: (tree.childIds[barId] ?? []).length, fellBack: true }
 }
 
 /** 距过期剩余天数（向上取整；<0 表示已过期；ttlDays<=0 返回 Infinity） */

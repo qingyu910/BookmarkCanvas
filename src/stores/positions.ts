@@ -34,6 +34,9 @@ export const usePositionsStore = defineStore('positions', {
       // 依赖书签树就绪；未就绪时不应清空既有位置（防新入口误调）
       if (!bookmarks.loaded) return
       const liveIds = new Set(bookmarks.directoryIds)
+      // 删除进行中：目录被乐观移除但 API 可能失败回滚。此时跳过剪枝，
+      // 否则失败回滚后位置已被清理并按空槽重排（删除特殊文件夹失败的严重副作用）。
+      for (const id of bookmarks.pendingDeleteIds) liveIds.add(id)
       if (!liveIds.size) {
         this.positions = {}
         return

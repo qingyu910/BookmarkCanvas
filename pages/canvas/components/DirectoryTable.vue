@@ -58,8 +58,8 @@ const isEmpty = computed(() => childIds.value.length === 0)
 const isDirId = (id: string): boolean => bookmarks.tree.nodes[id]?.url == null
 /** 批量检测用的书签子集（childBookmarks getter 保留给统计/布局用途） */
 const bookmarkIds = computed(() => bookmarks.childBookmarks(props.dirId))
-/** 根目录（书签栏等顶层容器）不可删除 */
-const isRoot = computed(() => bookmarks.rootId === props.dirId)
+/** 根目录与浏览器固定容器（书签栏/其他书签/受管目录）不可改名、删除、移动 */
+const isProtected = computed(() => bookmarks.isProtectedDir(props.dirId))
 
 const style = computed(() => ({
   position: 'absolute' as const,
@@ -280,7 +280,7 @@ function onTableContextMenu(e: MouseEvent) {
               void checkAll()
             },
           },
-          { id: 'rename', label: t('common.rename'), icon: ICONS.EDIT, disabled: isRoot.value, run: beginEditName },
+          { id: 'rename', label: t('common.rename'), icon: ICONS.EDIT, disabled: isProtected.value, run: beginEditName },
           { id: 'locate', label: t('ctx.locate'), icon: ICONS.FIT, run: () => emit('navigate', props.dirId) },
         ],
       },
@@ -288,7 +288,7 @@ function onTableContextMenu(e: MouseEvent) {
         label: t('ctx.groupDanger'),
         danger: true,
         items: [
-          { id: 'delete', label: t('common.delete'), icon: ICONS.DELETE, danger: true, disabled: isRoot.value, run: requestDelete },
+          { id: 'delete', label: t('common.delete'), icon: ICONS.DELETE, danger: true, disabled: isProtected.value, run: requestDelete },
         ],
       },
     ],
@@ -334,8 +334,8 @@ function onTableContextMenu(e: MouseEvent) {
           >
             <span :class="{ spin: batchChecking }"><FontAwesomeIcon :icon="batchChecking ? ICONS.STATUS_CHECKING : ICONS.CHECK_ALL" /></span>
           </button>
-          <button v-if="!isRoot" type="button" :title="$t('common.rename')" :aria-label="$t('common.rename')" class="hbtn" @click="beginEditName"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
-          <button ref="deleteBtnEl" v-if="!isRoot" type="button" :title="$t('common.delete')" :aria-label="$t('common.delete')" class="hbtn" @click="requestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
+          <button v-if="!isProtected" type="button" :title="$t('common.rename')" :aria-label="$t('common.rename')" class="hbtn" @click="beginEditName"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>
+          <button ref="deleteBtnEl" v-if="!isProtected" type="button" :title="$t('common.delete')" :aria-label="$t('common.delete')" class="hbtn" @click="requestDelete"><FontAwesomeIcon :icon="ICONS.DELETE" /></button>
         </span>
       </div>
       <div class="header-meta">

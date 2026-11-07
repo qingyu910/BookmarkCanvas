@@ -29,17 +29,35 @@ let trashSeq = 0
 /**
  * DFS 重建子树：先建父节点（拿新 id），再依原顺序 append 子节点。
  * 根节点可带 index（插入到目标父指定位置）；子节点不传 index（追加，保留原顺序）。
+ * 失败时把本次已创建的节点逆序删除（removeTree），避免重试产生重复子树。
  */
 async function recreate(node: SerializedNode, parentId: string, index?: number): Promise<string> {
-  const arg: chrome.bookmarks.BookmarkCreateArg = { parentId, title: node.title, index }
-  if (node.url != null) arg.url = node.url
-  const created = await chrome.bookmarks.create(arg)
-  if (node.children) {
-    for (const child of node.children) {
-      await recreate(child, created.id)
+  const createdIds: string[] = []
+  const build = async (n: SerializedNode, pid: string, at?: number): Promise<string> => {
+    const arg: chrome.bookmarks.BookmarkCreateArg = { parentId: pid, title: n.title, index: at }
+    if (n.url != null) arg.url = n.url
+    const created = await chrome.bookmarks.create(arg)
+    createdIds.push(created.id)
+    if (n.children) {
+      for (const child of n.children) {
+        await build(child, created.id)
+      }
     }
+    return created.id
   }
-  return created.id
+  try {
+    return await build(node, parentId, index)
+  } catch (e) {
+    // 逆序清理：深层先删，再删父；任一清理失败忽略（避免掩盖原始错误）
+    for (const id of createdIds.reverse()) {
+      try {
+        await chrome.bookmarks.removeTree(id)
+      } catch {
+        /* 清理失败不阻塞 */
+      }
+    }
+    throw e
+  }
 }
 
 /** 回收站视图形态（用户偏好，持久化到 fb_trash_view） */
@@ -139,7 +157,11 @@ export const useTrashStore = defineStore('trash', {
       if (idx < 0) return false
       const entry = this.entries[idx]
       const bookmarks = useBookmarksStore()
-      const plan = planRestore(entry, bookmarks.tree, bookmarks.rootId)
+      const plan = planRestore(entry, bookmarks.tree, bookmarks.rootId, bookmarks.isUnwritableContainerSet)
+      if (!plan.targetParentId) {
+        useToastStore().show(i18n.global.t('trash.restoreFailed'), 'error')
+        return false
+      }
       try {
         await recreate(entry.subtree, plan.targetParentId, plan.index)
         this.entries.splice(idx, 1)

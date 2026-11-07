@@ -78,6 +78,8 @@ export function useSidebarDrag() {
 
   function onLabelPointerDown(e: PointerEvent, source: SidebarDragSource) {
     if (e.button !== 0) return
+    // 根/书签栏/其他书签/受管目录不可作为拖拽源（SidebarTreeNode 已拦截，此处为统一兜底）
+    if (source.kind === 'dir' && bookmarks.isProtectedDir(source.id)) return
     press.source = source
     press.startX = e.clientX
     press.startY = e.clientY
@@ -176,6 +178,7 @@ export function useSidebarDrag() {
       // 下半区 -> 拖入该目录
       if (!upper) {
         if (forbidden?.has(rowId)) return null // 不可拖入自身/后代
+        if (bookmarks.isUnwritableContainer(rowId)) return null // 根/受管容器不可作落点
         return { kind: 'dir', dirId: rowId }
       }
       // 上半区 -> 插到该目录之前（同级 slot）

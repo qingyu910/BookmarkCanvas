@@ -71,6 +71,7 @@ export function useDragAndDrop(opts: {
 
   function onHeaderPointerDown(e: PointerEvent, dirId: string) {
     if (e.button !== 0) return
+    if (bookmarks.isProtectedDir(dirId)) return // 根/书签栏/其他书签/受管目录不可拖拽移动
     const pos = positions.positions[dirId]
     if (!pos) return
     const content = opts.toContent(e.clientX, e.clientY)
@@ -97,7 +98,7 @@ export function useDragAndDrop(opts: {
   function onDirPointerDown(e: PointerEvent, dirId: string) {
     if (e.button !== 0) return
     if (!bookmarks.directory(dirId)) return
-    if (bookmarks.rootId === dirId) return
+    if (bookmarks.isProtectedDir(dirId)) return // 根/书签栏/其他书签/受管目录不可移动
     press.state = { kind: 'dir', dirId }
     press.startX = e.clientX
     press.startY = e.clientY
@@ -190,6 +191,7 @@ export function useDragAndDrop(opts: {
     if (!body) return null
     const tableId = body.dataset.dirId
     if (!tableId) return null
+    if (bookmarks.isUnwritableContainer(tableId)) return null // 根/受管容器不可作落点
     if (source.kind === 'dir') {
       if (tableId === source.id) return null // 不可拖入自身
       if (bookmarks.descendantDirIds(source.id).includes(tableId)) return null // 不可拖入后代

@@ -51,7 +51,7 @@ const ctx = inject<SidebarCtx>('fb-sidebar-ctx')!
 const { t } = useI18n()
 
 const dir = computed(() => bookmarks.directory(props.dirId))
-const isRoot = computed(() => bookmarks.rootId === props.dirId)
+const isProtected = computed(() => bookmarks.isProtectedDir(props.dirId))
 const expanded = computed(() => sidebar.isDirExpanded(props.dirId))
 
 // ---- 子项显示顺序（原始混合顺序，B2 新语义）----
@@ -92,7 +92,7 @@ function startEdit(e: MouseEvent) {
 
 /** 无参版：右键菜单「重命名」复用 */
 function beginEdit() {
-  if (!dir.value || isRoot.value) return
+  if (!dir.value || isProtected.value) return
   nameDraft.value = dir.value.title
   editCancelled = false
   editing.value = true
@@ -185,13 +185,13 @@ function onNodeContextMenu(e: MouseEvent) {
       },
       {
         label: t('ctx.groupEdit'),
-        items: [{ id: 'rename', label: t('common.rename'), icon: ICONS.EDIT, disabled: isRoot.value, run: beginEdit }],
+        items: [{ id: 'rename', label: t('common.rename'), icon: ICONS.EDIT, disabled: isProtected.value, run: beginEdit }],
       },
       {
         label: t('ctx.groupDanger'),
         danger: true,
         items: [
-          { id: 'delete', label: t('common.delete'), icon: ICONS.DELETE, danger: true, disabled: isRoot.value, run: requestDelete },
+          { id: 'delete', label: t('common.delete'), icon: ICONS.DELETE, danger: true, disabled: isProtected.value, run: requestDelete },
         ],
       },
     ],
@@ -240,7 +240,7 @@ function cancelNewBookmark() {
 // ---- 拖拽 ----
 function onLabelPointerDown(e: PointerEvent) {
   if (e.button !== 0) return
-  if (isRoot.value) return // 根目录不可移动
+  if (isProtected.value) return // 根/书签栏/其他书签/受管目录不可拖拽移动
   const d = dir.value
   if (!d) return
   ctx.drag.onLabelPointerDown(e, { kind: 'dir', id: props.dirId })
@@ -460,7 +460,7 @@ function onLeafContextMenu(e: MouseEvent, id: string) {
         @blur="saveName"
       />
       <span v-else class="dir-name" :title="dir.path">{{ dir.title || $t('common.untitled') }}</span>
-      <span v-if="!isRoot" class="node-actions" @pointerdown.stop @click.stop>
+      <span v-if="!isProtected" class="node-actions" @pointerdown.stop @click.stop>
         <button type="button" class="nbtn newbm-btn" :title="$t('dir.newBookmark')" :aria-label="$t('dir.newBookmark')" @click="startNewBookmark"><FontAwesomeIcon :icon="ICONS.BOOKMARK" /></button>
         <button type="button" class="nbtn newdir-btn" :title="$t('dir.newSubdir')" :aria-label="$t('dir.newSubdir')" @click="startNewDir"><FontAwesomeIcon :icon="ICONS.FOLDER_PLUS" /></button>
         <button type="button" class="nbtn edit-btn" :title="$t('common.rename')" :aria-label="$t('common.rename')" @click="startEdit"><FontAwesomeIcon :icon="ICONS.EDIT" /></button>

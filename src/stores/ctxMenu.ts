@@ -88,12 +88,13 @@ export const useCtxMenuStore = defineStore('ctxMenu', {
 
     /**
      * 「移动到目录…」子菜单项（画布书签行 / 侧边栏书签叶共用）：
-     * 全部目录（排除书签当前父级），按路径排序；落点 = 目标目录末尾。
+     * 全部可写目录（排除当前父级与只读容器：根 / 受管目录），按路径排序；
+     * 落点 = 目标目录末尾。注意书签栏/其他书签本身不可改名移动，但其内部可添加内容。
      */
     buildMoveTargets(bookmarkId: string, currentParentId: string): CtxMenuItem[] {
       const bookmarks = useBookmarksStore()
       return bookmarks.directoryIds
-        .filter((did) => did !== currentParentId)
+        .filter((did) => did !== currentParentId && !bookmarks.isUnwritableContainer(did))
         .map((did) => {
           const d = bookmarks.directory(did)
           return {

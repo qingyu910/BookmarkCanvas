@@ -6,7 +6,15 @@
  */
 
 import { defineStore } from 'pinia'
-import { flattenTree, rootIdOf, type BookmarkNode, type BookmarkTree } from '../lib/tree'
+import {
+  bookmarkBarIdOf,
+  flattenTree,
+  protectedDirIdsOf,
+  rootIdOf,
+  unwritableContainerIdsOf,
+  type BookmarkNode,
+  type BookmarkTree,
+} from '../lib/tree'
 import { serializeSubtree } from '../lib/trash'
 import i18n from '../i18n'
 import { useToastStore } from './toast'
@@ -37,6 +45,12 @@ export const useBookmarksStore = defineStore('bookmarks', {
     loaded: false,
     /** bookmarks API 不可用（权限未授予等，G4） */
     apiUnavailable: false,
+    /**
+     * 删除请求进行中的目录 id（含整棵子树）。
+     * 乐观删除会先移除目录，位置 store 据此跳过剪枝；API 失败回滚后位置仍完好，
+     * 避免「删除书签栏等不可删对象失败 → 整张画布布局被重置」。
+     */
+    pendingDeleteIds: [] as string[],
   }),
 
   getters: {
@@ -53,6 +67,32 @@ export const useBookmarksStore = defineStore('bookmarks', {
     },
     directoryCount(): number {
       return this.directoryIds.length
+    },
+    /** 浏览器固定容器 / 策略锁定目录（不可改名、移动、删除） */
+    protectedDirIds(state): Set<string> {
+      return protectedDirIdsOf(state.tree, state.rootId)
+    },
+    /** 书签栏目录 id（回收站 fallback 与导入落点共用） */
+    bookmarkBarId(state): string | null {
+      return bookmarkBarIdOf(state.tree, state.rootId)
+    },
+    /** 某目录是否受保护（根、书签栏、其他书签、受管目录） */
+    isProtectedDir(state): (dirId: string) => boolean {
+      const protectedIds = protectedDirIdsOf(state.tree, state.rootId)
+      return (dirId: string) => dirId === state.rootId || protectedIds.has(dirId)
+    },
+    /**
+     * 容器是否不可写入（不能作为移动/新建/恢复目标）。
+     * 根节点永远不可写；受管（unmodifiable）目录不可写。
+     * 书签栏 / 其他书签本身不可改名移动删除，但允许向其内部添加内容。
+     */
+    isUnwritableContainer(state): (dirId: string) => boolean {
+      const unwritable = unwritableContainerIdsOf(state.tree, state.rootId)
+      return (dirId: string) => unwritable.has(dirId)
+    },
+    /** 不可写入容器的原始集合（回收站 planRestore 等纯函数使用） */
+    isUnwritableContainerSet(state): Set<string> {
+      return unwritableContainerIdsOf(state.tree, state.rootId)
     },
     bookmarkCount(state): number {
       let n = 0
@@ -210,6 +250,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
     async moveBookmark(id: string, target: MoveTarget): Promise<boolean> {
       const node = this.tree.nodes[id]
       if (!node || node.url == null || node.parentId == null) return false
+      if (this.isUnwritableContainer(target.parentId)) return false // 根/受管容器不可作落点
       const fromParentId = node.parentId
       const fromIndex = (this.tree.childIds[fromParentId] ?? []).indexOf(id)
       let insertIndex = target.index
@@ -237,6 +278,8 @@ export const useBookmarksStore = defineStore('bookmarks', {
     async moveDirectory(id: string, target: MoveTarget): Promise<boolean> {
       const node = this.tree.nodes[id]
       if (!node || node.url != null || node.parentId == null) return false // 根目录不可移动
+      if (this.isProtectedDir(id)) return false // 书签栏/其他书签/受管目录不可移动
+      if (this.isUnwritableContainer(target.parentId)) return false
       const fromParentId = node.parentId
       const fromIndex = (this.tree.childIds[fromParentId] ?? []).indexOf(id)
       let insertIndex = target.index
@@ -286,6 +329,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
     async renameDirectory(id: string, title: string): Promise<boolean> {
       const node = this.tree.nodes[id]
       if (!node || node.url != null) return false
+      if (this.isProtectedDir(id)) return false // 书签栏/其他书签/受管目录不可改名
       const before = node.title
       if (before === title) return true
       node.title = title
@@ -352,6 +396,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
     async deleteDirectory(id: string): Promise<boolean> {
       const node = this.tree.nodes[id]
       if (!node || node.url != null || node.parentId == null) return false // 根目录不可删除
+      if (this.isProtectedDir(id)) return false // 书签栏/其他书签/受管目录不可删除
       const parentId = node.parentId
       const fromIndex = (this.tree.childIds[parentId] ?? []).indexOf(id)
       const title = node.title
@@ -390,6 +435,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
       }
 
       // 乐观删除
+      this.pendingDeleteIds = subtreeIds
       this.detachNode(id)
       for (const cur of subtreeIds) {
         delete this.tree.nodes[cur]
@@ -409,6 +455,8 @@ export const useBookmarksStore = defineStore('bookmarks', {
         this.insertNode(id, parentId, fromIndex)
         useToastStore().show(i18n.global.t('toast.deleteDirFailed', { title }))
         return false
+      } finally {
+        this.pendingDeleteIds = []
       }
     },
 
@@ -464,6 +512,7 @@ export const useBookmarksStore = defineStore('bookmarks', {
       title: string
       index?: number
     }): Promise<string | null> {
+      if (this.isUnwritableContainer(input.parentId)) return null // 根/受管容器不可新建
       const tempId = `fb-tmp-${++tempSeq}`
       const index = input.index ?? (this.tree.childIds[input.parentId] ?? []).length
       const node: BookmarkNode = {
@@ -596,6 +645,8 @@ export const useBookmarksStore = defineStore('bookmarks', {
       url?: string
       index?: number
       dateAdded?: number
+      folderType?: BookmarkNode['folderType']
+      unmodifiable?: BookmarkNode['unmodifiable']
     }) {
       const parentId = node.parentId ?? ''
       const existing = this.tree.nodes[node.id]
@@ -623,6 +674,8 @@ export const useBookmarksStore = defineStore('bookmarks', {
         index: node.index ?? 0,
         path: '',
         dateAdded: node.dateAdded ?? 0,
+        ...(node.folderType ? { folderType: node.folderType } : {}),
+        ...(node.unmodifiable ? { unmodifiable: node.unmodifiable } : {}),
       }
       if (!isBookmark) {
         created.path = dirPathOf(this.tree.nodes, created)
@@ -649,6 +702,8 @@ export const useBookmarksStore = defineStore('bookmarks', {
           url: node.url,
           index: node.index,
           dateAdded: node.dateAdded,
+          folderType: (node as chrome.bookmarks.BookmarkTreeNode & { folderType?: BookmarkNode['folderType'] }).folderType,
+          unmodifiable: (node as chrome.bookmarks.BookmarkTreeNode & { unmodifiable?: BookmarkNode['unmodifiable'] }).unmodifiable,
         })
       }
       const onMoved = (id: string, info: chrome.bookmarks.BookmarkMoveInfo) => {
