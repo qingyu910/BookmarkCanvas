@@ -35,6 +35,7 @@ const zhCN = {
     refreshList: '换一批',
     randomHint: '从 {total} 条书签中随机抽取 {count} 条',
     randomAll: '共 {total} 条书签，已全部列出',
+    loadMore: '加载更多',
   },
   canvas: {
     loading: '加载中…',

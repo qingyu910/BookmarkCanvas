@@ -33,6 +33,7 @@ const ja: MessageSchema = {
     refreshList: 'シャッフル',
     randomHint: '{total} 件のブックマークから {count} 件をランダムに表示',
     randomAll: '{total} 件のブックマークをすべて表示',
+    loadMore: 'さらに読み込む',
   },
   canvas: {
     loading: '読み込み中…',

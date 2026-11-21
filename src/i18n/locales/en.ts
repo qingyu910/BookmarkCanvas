@@ -33,6 +33,7 @@ const en: MessageSchema = {
     refreshList: 'Shuffle',
     randomHint: '{count} of {total} bookmarks, picked at random',
     randomAll: 'All {total} bookmarks listed',
+    loadMore: 'Load more',
   },
   canvas: {
     loading: 'Loading…',

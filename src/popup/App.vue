@@ -33,6 +33,8 @@ interface Row {
 
 /** 随机 tab 每批抽取条数 */
 const RANDOM_COUNT = 20
+/** 最近 tab 默认展示条数，「加载更多」每次追加同样数量 */
+const RECENT_PAGE_SIZE = 10
 
 const bookmarks = useBookmarksStore()
 const pins = usePinsStore()
@@ -45,6 +47,7 @@ const query = ref('')
 const sel = ref(-1)
 const tab = ref<Tab>('random')
 const randomIds = ref<string[]>([])
+const recentLimit = ref(RECENT_PAGE_SIZE)
 const inputEl = ref<HTMLInputElement | null>(null)
 const listEl = ref<HTMLElement | null>(null)
 let detachPins: (() => void) | null = null
@@ -62,25 +65,38 @@ const allBookmarks = computed<BookmarkItem[]>(() => {
   return out
 })
 
-/** 本批随机结果（按抽样顺序；书签被删后自动过滤） */
+/** 未固定书签：随机抽样数据源（固定项已在前置区展示，不再参与随机） */
+const unpinnedBookmarks = computed<BookmarkItem[]>(() => {
+  const pinnedSet = new Set(pins.ids)
+  return allBookmarks.value.filter((n) => !pinnedSet.has(n.id))
+})
+
+/** 本批随机结果（按抽样顺序；书签被删/被固定后自动过滤） */
 const randomRows = computed<Row[]>(() => {
   const pinnedSet = new Set(pins.ids)
   const out: Row[] = []
   for (const id of randomIds.value) {
     const node = bookmarks.bookmark(id)
     if (!node || node.url == null || node.parentId == null) continue
-    out.push({ node: node as BookmarkItem, pinned: pinnedSet.has(node.id), section: 'random' })
+    if (pinnedSet.has(node.id)) continue
+    out.push({ node: node as BookmarkItem, pinned: false, section: 'random' })
   }
   return out
 })
 
+/** 已固定行：两个 tab 共享的前置区（展示顺序 = 固定先后） */
+const pinnedRows = computed<Row[]>(() =>
+  pins.pinned.map((node) => ({ node, pinned: true, section: 'pinned' as const })),
+)
+
 /** 最近添加：dateAdded 最新的 3 条（排除已固定，避免与固定区重复） */
-const recentList = computed<BookmarkItem[]>(() => {
+const recentRows = computed<Row[]>(() => {
   const pinnedSet = new Set(pins.ids)
   return allBookmarks.value
     .filter((n) => !pinnedSet.has(n.id))
     .sort((a, b) => b.dateAdded - a.dateAdded)
-    .slice(0, 3)
+    .slice(0, recentLimit.value)
+    .map((node) => ({ node, pinned: false, section: 'recent' as const }))
 })
 
 /** 搜索结果（DFS 先序，截前 6 条） */
@@ -105,16 +121,13 @@ const rows = computed<Row[]>(() => {
       section: 'result' as const,
     }))
   }
-  if (tab.value === 'random') return randomRows.value
-  return [
-    ...pins.pinned.map((node) => ({ node, pinned: true, section: 'pinned' as const })),
-    ...recentList.value.map((node) => ({ node, pinned: false, section: 'recent' as const })),
-  ]
+  const top = pinnedRows.value
+  return tab.value === 'random' ? [...top, ...randomRows.value] : [...top, ...recentRows.value]
 })
 
 const randomHint = computed(() => {
   if (!bookmarks.loaded || bookmarks.apiUnavailable) return ''
-  const total = allBookmarks.value.length
+  const total = unpinnedBookmarks.value.length
   if (!total) return ''
   if (total <= RANDOM_COUNT) return t('popup.randomAll', { total })
   return t('popup.randomHint', { total, count: randomRows.value.length })
@@ -123,6 +136,18 @@ const randomHint = computed(() => {
 const randomDisabled = computed(
   () => !bookmarks.loaded || bookmarks.apiUnavailable || randomRows.value.length === 0,
 )
+
+/** 最近 tab 是否还有更多可加载（搜索态不提供加载更多） */
+const hasMoreRecent = computed(
+  () =>
+    !showResults.value &&
+    tab.value === 'recent' &&
+    unpinnedBookmarks.value.length > recentLimit.value,
+)
+
+function loadMoreRecent() {
+  recentLimit.value += RECENT_PAGE_SIZE
+}
 
 // 固定/取消固定会让行数变化（recent 排除已固定），clamp 选中项
 watch(
@@ -156,7 +181,7 @@ function refreshRandom() {
     randomIds.value = []
     return
   }
-  randomIds.value = sampleN(allBookmarks.value, RANDOM_COUNT).map((node) => node.id)
+  randomIds.value = sampleN(unpinnedBookmarks.value, RANDOM_COUNT).map((node) => node.id)
   sel.value = -1
   listEl.value?.scrollTo({ top: 0 })
   inputEl.value?.focus()
@@ -266,7 +291,7 @@ function letterOf(node: BookmarkItem): string {
 function sectionLabel(section: Section): string {
   if (section === 'pinned') return t('popup.pinned')
   if (section === 'recent') return t('popup.recent')
-  if (section === 'random') return ''
+  if (section === 'random') return t('popup.tabRandom')
   return `${t('popup.results')} · ${rows.value.length}`
 }
 
@@ -368,7 +393,7 @@ onBeforeUnmount(() => {
       <template v-else-if="rows.length">
         <template v-for="(row, i) in rows" :key="row.node.id">
           <div
-            v-if="row.section !== 'random' && (i === 0 || rows[i - 1].section !== row.section)"
+            v-if="(i > 0 || row.section !== 'random') && (i === 0 || rows[i - 1].section !== row.section)"
             class="sec"
           >
             {{ sectionLabel(row.section) }}
@@ -411,6 +436,9 @@ onBeforeUnmount(() => {
             </span>
           </div>
         </template>
+        <button v-if="hasMoreRecent" type="button" class="load-more" @click="loadMoreRecent">
+          {{ $t('popup.loadMore') }}
+        </button>
       </template>
       <div v-else class="empty">
         {{ showResults ? $t('popup.noResult') : tab === 'random' ? $t('popup.noBookmarks') : $t('popup.noData') }}

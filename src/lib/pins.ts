@@ -10,11 +10,20 @@ import type { BookmarkTree } from './tree'
 /**
  * 归一存储值：仅保留非空字符串 id、去重、保序。
  * 运行时形状不可信（storage 可能被旧版本/其他来源写入），一律走此入口。
+ * 兼容旧版落盘损坏：chrome.storage 曾把 Proxy 数组写成无 length 的数字键对象
+ * （{0:'id',1:'id'}），按数字键顺序还原。
  */
 export function normalizePins(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return []
+  const list: unknown[] = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object'
+      ? Object.keys(raw as Record<string, unknown>)
+          .filter((key) => /^\d+$/.test(key))
+          .sort((a, b) => Number(a) - Number(b))
+          .map((key) => (raw as Record<string, unknown>)[key])
+      : []
   const out: string[] = []
-  for (const v of raw) {
+  for (const v of list) {
     if (typeof v === 'string' && v && !out.includes(v)) out.push(v)
   }
   return out

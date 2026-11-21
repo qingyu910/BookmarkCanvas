@@ -1,5 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { readJson, writeJson, type StorageApi } from '../../src/lib/storage'
+import { isReactive, reactive } from 'vue'
+import { chromeStorage, readJson, writeJson, type StorageApi } from '../../src/lib/storage'
+import { resetChromeStore } from './setup'
 
 function okStorage(initial: Record<string, unknown> = {}): StorageApi {
   const data = { ...initial }
@@ -51,5 +53,27 @@ describe('storage 读写（F2/F3/G3）', () => {
   it('写失败返回 false 并 console.warn，不抛出（G3）', async () => {
     await expect(writeJson(brokenStorage(), 'fb_positions', {})).resolves.toBe(false)
     expect(console.warn).toHaveBeenCalled()
+  })
+})
+
+describe('chromeStorage 适配器', () => {
+  beforeEach(() => {
+    resetChromeStore()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('reactive 数组落盘为普通数组（Proxy 会被 chrome.storage 序列化成数字键对象）', async () => {
+    const state = reactive({ ids: ['b1', 'b2'] })
+    await chromeStorage.set('fb_pins', state.ids)
+    const saved = await new Promise<unknown>((resolve) => {
+      chrome.storage.local.get('fb_pins', (r) => resolve((r as Record<string, unknown>).fb_pins))
+    })
+    expect(Array.isArray(saved)).toBe(true)
+    expect(isReactive(saved)).toBe(false)
+    expect(saved).toEqual(['b1', 'b2'])
   })
 })

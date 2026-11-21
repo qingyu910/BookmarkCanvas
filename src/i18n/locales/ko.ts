@@ -33,6 +33,7 @@ const ko: MessageSchema = {
     refreshList: '새로 뽑기',
     randomHint: '북마크 {total}개 중 {count}개를 무작위로 표시',
     randomAll: '북마크 {total}개를 모두 표시',
+    loadMore: '더 불러오기',
   },
   canvas: {
     loading: '불러오는 중…',

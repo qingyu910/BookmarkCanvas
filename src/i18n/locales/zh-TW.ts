@@ -33,6 +33,7 @@ const zhTW: MessageSchema = {
     refreshList: '換一批',
     randomHint: '從 {total} 條書籤中隨機抽取 {count} 條',
     randomAll: '共 {total} 條書籤，已全部列出',
+    loadMore: '載入更多',
   },
   canvas: {
     loading: '載入中…',

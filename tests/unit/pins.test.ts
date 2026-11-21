@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { isReactive } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { normalizePins, sanitizePins, togglePin } from '../../src/lib/pins'
 import { useBookmarksStore } from '../../src/stores/bookmarks'
@@ -37,11 +38,16 @@ describe('pins 纯逻辑', () => {
     expect(normalizePins(null)).toEqual([])
     expect(normalizePins(undefined)).toEqual([])
     expect(normalizePins('b1')).toEqual([])
-    expect(normalizePins({ 0: 'b1' })).toEqual([])
+    expect(normalizePins({ a: 'b1' })).toEqual([])
   })
 
   it('normalizePins：过滤非字符串/空串，去重保序', () => {
     expect(normalizePins(['b2', 1, '', 'b1', 'b2', null, 'b1'])).toEqual(['b2', 'b1'])
+  })
+
+  it('normalizePins：兼容 chrome.storage 把 Proxy 数组存成的数字键对象', () => {
+    expect(normalizePins({ 1: 'b2', 0: 'b1' })).toEqual(['b1', 'b2'])
+    expect(normalizePins({ 0: 'b1', 1: 3, 2: '', 3: 'b1' })).toEqual(['b1'])
   })
 
   it('togglePin：未固定追加到末尾，已固定移除，不改入参', () => {
@@ -76,6 +82,26 @@ describe('pins store', () => {
     await pins.load()
     expect(pins.ids).toEqual(['b2', 'x'])
     expect(pins.loaded).toBe(true)
+  })
+
+  it('load：从旧版损坏的数字键对象恢复固定项', async () => {
+    await load()
+    chrome.storage.local.set({ fb_pins: { 0: 'b2', 1: 'b1' } }, () => {})
+    const pins = usePinsStore()
+    await pins.load()
+    expect(pins.ids).toEqual(['b2', 'b1'])
+  })
+
+  it('toggle：写入 storage 的是普通数组（Proxy 会被 chrome.storage 存成对象）', async () => {
+    await load()
+    const pins = usePinsStore()
+    await pins.toggle('b1')
+    const saved = await new Promise<unknown>((resolve) => {
+      chrome.storage.local.get('fb_pins', (r) => resolve((r as Record<string, unknown>).fb_pins))
+    })
+    expect(Array.isArray(saved)).toBe(true)
+    expect(isReactive(saved)).toBe(false)
+    expect(saved).toEqual(['b1'])
   })
 
   it('toggle：切固定/取消并持久化；has/pinned 跟随树对账', async () => {

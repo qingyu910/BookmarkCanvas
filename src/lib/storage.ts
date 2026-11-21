@@ -42,6 +42,15 @@ export interface StorageApi {
   set(key: string, value: unknown): Promise<void>
 }
 
+/**
+ * chrome.storage 的序列化器不识别 Proxy 数组（会存成无 length 的数字键对象），
+ * 而 Pinia 状态是 reactive Proxy；写入前统一做 JSON 快照，保证落盘形状正确。
+ */
+function toPlain(value: unknown): unknown {
+  if (value === undefined) return undefined
+  return JSON.parse(JSON.stringify(value))
+}
+
 /** chrome.storage.local 适配器 */
 export const chromeStorage: StorageApi = {
   async get(key: string): Promise<unknown> {
@@ -58,8 +67,9 @@ export const chromeStorage: StorageApi = {
     })
   },
   async set(key: string, value: unknown): Promise<void> {
+    const plain = toPlain(value)
     return new Promise((resolve) => {
-      chrome.storage.local.set({ [key]: value }, () => {
+      chrome.storage.local.set({ [key]: plain }, () => {
         const err = chrome.runtime.lastError
         if (err) {
           console.warn(`[BookmarkCanvas] storage.set(${key}) 失败:`, err.message)

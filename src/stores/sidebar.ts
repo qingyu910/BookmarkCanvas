@@ -20,6 +20,21 @@ function clampWidth(w: number): number {
   return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, w))
 }
 
+/**
+ * 解析持久化的 id 列表。
+ * 兼容旧版落盘损坏：chrome.storage 曾把 Proxy 数组写成无 length 的数字键对象，
+ * 此时按数字键顺序还原；非数组/非对象返回 null。
+ */
+function toStringArray(raw: unknown): string[] | null {
+  if (Array.isArray(raw)) return raw.filter((x): x is string => typeof x === 'string')
+  if (!raw || typeof raw !== 'object') return null
+  return Object.keys(raw as Record<string, unknown>)
+    .filter((key) => /^\d+$/.test(key))
+    .sort((a, b) => Number(a) - Number(b))
+    .map((key) => (raw as Record<string, unknown>)[key])
+    .filter((x): x is string => typeof x === 'string')
+}
+
 export const useSidebarStore = defineStore('sidebar', {
   state: () => ({
     width: DEFAULT_WIDTH,
@@ -46,15 +61,14 @@ export const useSidebarStore = defineStore('sidebar', {
       if (saved && typeof saved === 'object') {
         if (typeof saved.width === 'number') this.width = clampWidth(saved.width)
         if (typeof saved.collapsed === 'boolean') this.collapsed = saved.collapsed
-        if (Array.isArray(saved.expandedDirIds)) {
+        const expanded = toStringArray(saved.expandedDirIds)
+        if (expanded !== null) {
           // 新版数据：直接恢复展开集合
-          this.expandedDirIds = saved.expandedDirIds.filter((x): x is string => typeof x === 'string')
+          this.expandedDirIds = expanded
           this._expansionInitialized = true
         } else {
           // 旧版（折叠集合语义）或字段缺失：暂存，待书签树就绪后迁移
-          this._legacyCollapsedDirIds = Array.isArray(saved.collapsedDirIds)
-            ? saved.collapsedDirIds.filter((x): x is string => typeof x === 'string')
-            : []
+          this._legacyCollapsedDirIds = toStringArray(saved.collapsedDirIds) ?? []
         }
       }
       this.loaded = true
